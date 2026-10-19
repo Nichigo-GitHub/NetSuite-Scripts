@@ -370,13 +370,19 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var dateReceived = bintransferObj.dateReceived.value;
             var RRdateReceived = '';
             var RRnumber = bintransferObj.RRnumber;
-            if (whLocation == "789" || whLocation == 789 || whLocation == "834" || whLocation == 834) {
-                var preparedBy = bintransferObj.preparedBy['value'].toLowerCase();
+            if (String(whLocation) === "789" || String(whLocation) === "834") {
+                preparedBy = bintransferObj.preparedBy &&
+                    bintransferObj.preparedBy.value != null
+                    ? String(bintransferObj.preparedBy.value).toLowerCase()
+                    : '';
             } else {
-                var preparedBy = bintransferObj.preparedBy;
+                preparedBy = bintransferObj.preparedBy != null
+                    ? String(bintransferObj.preparedBy)
+                    : '';
             }
             var memo = bintransferObj.memo;
             var inspectedBy = bintransferObj.inspectedBy;
+            var match = false;
             if (!utility.isValueValid(stockConversionRate)) {
                 stockConversionRate = 1;
             }
@@ -463,9 +469,13 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                 }));
 
                 filters.push(search.createFilter({
-                    name: 'custrecord_wmsse_sku',
-                    operator: search.Operator.ANYOF,
-                    values: itemId
+                    name: 'created',
+                    operator: search.Operator.ISNOTEMPTY
+                }));
+
+                filters.push(search.createFilter({
+                    name: 'custrecord_wmsse_nsconfirm_ref_no',
+                    operator: search.Operator.ISNOTEMPTY
                 }));
 
                 openTaskSearch.filters = filters;
@@ -476,66 +486,433 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                 });
 
                 if (results && results.length > 0) {
-                    var columns = openTaskSearch.columns;
-
-                    for (var r = 0; r < results.length; r++) {
-                        var debugRow = {};
-                        for (var i = 0; i < columns.length; i++) {
-                            var col = columns[i];
-                            var key = [
-                                col.name || 'no_name',
-                                col.join || 'no_join',
-                                col.summary || 'no_summary',
-                                col.label || ('col_' + i)
-                            ].join(' | ');
-
-                            var value = results[r].getValue(col);
-                            var text = results[r].getText(col);
-
-                            debugRow[key] = {
-                                value: value,
-                                text: text
-                            };
+                    for (var i = 0; i < results.length; i++) {
+                        if (match) {
+                            break; // Break out of the loop if a match has already been found
                         }
 
-                        log.debug({
-                            title: 'FULL RESULT ROW ' + r,
-                            details: JSON.stringify(debugRow)
+                        var confirmRefNo = results[i].getValue({
+                            name: 'custrecord_wmsse_nsconfirm_ref_no'
                         });
+
+                        if (confirmRefNo) {
+                            var receiptSearch = search.create({
+                                type: search.Type.ITEM_RECEIPT,
+                                filters: [
+                                    ['internalid', 'anyof', confirmRefNo]
+                                ],
+                                columns: [
+                                    search.createColumn({ name: 'internalid' }),
+                                    search.createColumn({ name: 'entity' }),
+                                    search.createColumn({ name: 'custbody41' })
+                                ]
+                            });
+
+                            var receiptResults = receiptSearch.run().getRange({
+                                start: 0,
+                                end: 999
+                            });
+
+                            log.debug({
+                                title: 'receiptResults.length',
+                                details: receiptResults.length
+                            });
+
+                            if (receiptResults && receiptResults.length > 0) {
+                                for (var r = 0; r < receiptResults.length; r++) {
+                                    if (match) {
+                                        break; // Break out of the loop if a match has already been found
+                                    }
+
+                                    log.debug({
+                                        title: 'receiptResults[' + r + ']',
+                                        details: receiptResults[r]
+                                    });
+                                    var itemReceiptId = receiptResults[r].getValue({
+                                        name: 'internalid'
+                                    });
+
+                                    var itemReceiptRecord = record.load({
+                                        type: record.Type.ITEM_RECEIPT,
+                                        id: itemReceiptId,
+                                        isDynamic: false
+                                    });
+
+                                    var sublistCount = itemReceiptRecord.getLineCount({
+                                        sublistId: 'item'
+                                    });
+
+                                    for (var j = 0; j < sublistCount; j++) {
+                                        if (match) {
+                                            break; // Break out of the loop if a match has already been found
+                                        }
+
+                                        var itemIdFromReceipt = itemReceiptRecord.getSublistValue({
+                                            sublistId: 'item',
+                                            fieldId: 'item',
+                                            line: j
+                                        });
+
+                                        if (itemIdFromReceipt == itemId) {
+                                            match = true;
+                                            
+                                            var vendorName = itemReceiptRecord.getText({
+                                                fieldId: 'entity'
+                                            });
+
+                                            var customerName = itemReceiptRecord.getText({
+                                                fieldId: 'custbody41'
+                                            });
+
+                                            if (vendorName) {
+                                                binTransfer.setValue({
+                                                    fieldId: 'custbody_vendor',
+                                                    value: vendorName
+                                                });
+                                            }
+
+                                            if (customerName) {
+                                                binTransfer.setValue({
+                                                    fieldId: 'custbody_customer_of_rrnum',
+                                                    value: customerName
+                                                });
+                                            }
+
+                                            var RRdateReceived = itemReceiptRecord.getValue({
+                                                fieldId: 'trandate'
+                                            });
+
+                                            if (RRdateReceived) {
+                                                var parsedDateReceived = format.parse({
+                                                    value: RRdateReceived,
+                                                    type: format.Type.DATE
+                                                });
+
+                                                log.debug({
+                                                    title: 'parsedDateReceived',
+                                                    details: parsedDateReceived
+                                                });
+
+                                                binTransfer.setValue({
+                                                    fieldId: 'custbody_kplima_received_date',
+                                                    value: parsedDateReceived
+                                                });
+
+                                                binTransfer.setValue({
+                                                    fieldId: 'custbody54',
+                                                    value: RRnumber
+                                                });
+                                            }
+
+                                            break; // Break out of the loop if a match has already been found
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
 
-                if (results && results.length > 0) {
-                    var RRdateReceived = results[0].getValue({
-                        name: 'custrecord_wmsse_act_begin_date'
+                    if (!match) {
+                        log.error({
+                            title: 'Item Receipt Item Mismatch',
+                            details: {
+                                confirmRefNo: confirmRefNo,
+                                RRnumber: RRnumber,
+                                itemId: itemId
+                            }
+                        });
+
+                        return {
+                            success: false,
+                            message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
+                        }
+                    }
+                } else if (
+                    (!results || results.length === 0) &&
+                    ['789', '834'].indexOf(String(whLocation)) !== -1) {
+                    var inventoryAdjustmentSearch = search.create({
+                        type: search.Type.INVENTORY_ADJUSTMENT,
+                        filters: [
+                            ['custbody28', 'is', RRnumber]
+                        ],
+                        columns: [
+                            search.createColumn({ name: 'internalid' }),
+                            search.createColumn({ name: 'tranid' }),
+                            search.createColumn({ name: 'custbodycust_sfli_vendor' }),
+                            search.createColumn({ name: 'trandate' })
+                        ]
                     });
 
-                    log.debug({
-                        title: 'RRdateReceived',
-                        details: RRdateReceived
+                    var adjustmentResults = inventoryAdjustmentSearch.run().getRange({
+                        start: 0,
+                        end: 999
                     });
 
-                    if (RRdateReceived) {
+                    if (adjustmentResults && adjustmentResults.length > 0) {
+                        for (var i = 0; i < adjustmentResults.length; i++) {
+                            if (match) {
+                                break; // Break out of the loop if a match has already been found
+                            }
+                            var itemAdjustmentId = adjustmentResults[i].getValue({
+                                name: 'internalid'
+                            });
 
-                        var parsedDateReceived = format.parse({
-                            value: RRdateReceived,
-                            type: format.Type.DATE
+                            var itemAdjustmentRecord = record.load({
+                                type: record.Type.INVENTORY_ADJUSTMENT,
+                                id: itemAdjustmentId,
+                                isDynamic: false
+                            });
+
+                            var sublistCount = itemAdjustmentRecord.getLineCount({
+                                sublistId: 'inventory'
+                            });
+
+                            for (var j = 0; j < sublistCount; j++) {
+                                if (match) {
+                                    break; // Break out of the loop if a match has already been found
+                                }
+                                var itemIdFromAdjustment = itemAdjustmentRecord.getSublistValue({
+                                    sublistId: 'inventory',
+                                    fieldId: 'item',
+                                    line: j
+                                });
+
+                                if (itemIdFromAdjustment == itemId) {
+                                    match = true;
+                                    var RRdateReceived = itemAdjustmentRecord.getValue({
+                                        fieldId: 'trandate'
+                                    });
+
+                                    var vendorName = itemAdjustmentRecord.getText({
+                                        fieldId: 'custbodycust_sfli_vendor'
+                                    });
+
+                                    var customerName = itemAdjustmentRecord.getText({
+                                        fieldId: 'customer'
+                                    });
+
+                                    if (RRdateReceived) {
+                                        var parsedDateReceived = format.parse({
+                                            value: RRdateReceived,
+                                            type: format.Type.DATE
+                                        });
+
+                                        log.debug({
+                                            title: 'parsedDateReceived',
+                                            details: parsedDateReceived
+                                        });
+
+                                        binTransfer.setValue({
+                                            fieldId: 'custbody_kplima_received_date',
+                                            value: parsedDateReceived
+                                        });
+
+                                        binTransfer.setValue({
+                                            fieldId: 'custbody54',
+                                            value: RRnumber
+                                        });
+                                    }
+
+                                    if (vendorName) {
+                                        binTransfer.setValue({
+                                            fieldId: 'custbody_vendor',
+                                            value: vendorName
+                                        });
+                                    }
+
+                                    if (customerName) {
+                                        binTransfer.setValue({
+                                            fieldId: 'custbody_customer_of_rrnum',
+                                            value: customerName
+                                        });
+                                    }
+
+                                    break; // Break out of the loop if a match has already been found
+                                }
+                            }
+                        }
+
+                        if (!match) {
+                            log.error({
+                                title: 'Inventory Adjustment Item Mismatch',
+                                details: {
+                                    itemAdjustmentId: itemAdjustmentId,
+                                    RRnumber: RRnumber,
+                                    itemId: itemId
+                                }
+                            });
+
+                            return {
+                                success: false,
+                                message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
+                            };
+                        }
+                    } else if (adjustmentResults && adjustmentResults.length === 0) {
+                        var receivingSearch = search.load({
+                            id: 'customsearch5160'
                         });
 
-                        log.debug({
-                            title: 'parsedDateReceived',
-                            details: parsedDateReceived
+                        var filters = receivingSearch.filters;
+
+                        filters = filters.filter(function (filter) {
+                            return filter.name !== 'trandate';
                         });
 
-                        binTransfer.setValue({
-                            fieldId: 'custbody_kplima_received_date',
-                            value: parsedDateReceived
+                        filters.push(search.createFilter({
+                            name: 'custbody28',
+                            operator: search.Operator.CONTAINS,
+                            values: RRnumber
+                        }));
+
+                        receivingSearch.filters = filters;
+
+                        var receivingResults = receivingSearch.run().getRange({
+                            start: 0,
+                            end: 999
                         });
 
-                        binTransfer.setValue({
-                            fieldId: 'custbody54',
-                            value: RRnumber
-                        });
+                        if (receivingResults && receivingResults.length > 0) {
+                            var columns = receivingSearch.columns;
+
+                            for (var r = 0; r < receivingResults.length; r++) {
+                                var debugRow = {};
+                                for (var i = 0; i < columns.length; i++) {
+                                    var col = columns[i];
+                                    var key = [
+                                        col.name || 'no_name',
+                                        col.join || 'no_join',
+                                        col.summary || 'no_summary',
+                                        col.label || ('col_' + i)
+                                    ].join(' | ');
+
+                                    var value = receivingResults[r].getValue(col);
+                                    var text = receivingResults[r].getText(col);
+
+                                    debugRow[key] = {
+                                        value: value,
+                                        text: text
+                                    };
+                                }
+
+                                log.debug({
+                                    title: 'FULL RESULT ROW ' + r,
+                                    details: JSON.stringify(debugRow)
+                                });
+                            }
+                        }
+
+                        if (receivingResults && receivingResults.length > 0) {
+                            for (var r = 0; r < receivingResults.length; r++) {
+                                if (match) {
+                                    break; // Break out of the loop if a match has already been found
+                                }
+
+                                var receivingId = receivingResults[r].getValue({
+                                    name: 'internalid'
+                                });
+
+                                var receivingRecord = record.load({
+                                    type: record.Type.ITEM_RECEIPT,
+                                    id: receivingId,
+                                    isDynamic: false
+                                });
+
+                                var sublistCount = receivingRecord.getLineCount({
+                                    sublistId: 'item'
+                                });
+
+                                for (var j = 0; j < sublistCount; j++) {
+                                    if (match) {
+                                        break; // Break out of the loop if a match has already been found
+                                    }
+
+                                    var itemIdFromReceiving = receivingRecord.getSublistValue({
+                                        sublistId: 'item',
+                                        fieldId: 'item',
+                                        line: j
+                                    });
+
+                                    if (itemIdFromReceiving == itemId) {
+                                        match = true;
+                                        var RRdateReceived = receivingRecord.getValue({
+                                            fieldId: 'trandate'
+                                        });
+
+                                        var vendorName = receivingRecord.getText({
+                                            fieldId: 'entity'
+                                        });
+
+                                        var customerName = receivingRecord.getText({
+                                            fieldId: 'custbody41'
+                                        });
+
+                                        if (RRdateReceived) {
+                                            var parsedDateReceived = format.parse({
+                                                value: RRdateReceived,
+                                                type: format.Type.DATE
+                                            });
+
+                                            log.debug({
+                                                title: 'parsedDateReceived',
+                                                details: parsedDateReceived
+                                            });
+
+                                            binTransfer.setValue({
+                                                fieldId: 'custbody_kplima_received_date',
+                                                value: parsedDateReceived
+                                            });
+
+                                            binTransfer.setValue({
+                                                fieldId: 'custbody54',
+                                                value: RRnumber
+                                            });
+                                        }
+
+                                        if (vendorName) {
+                                            binTransfer.setValue({
+                                                fieldId: 'custbody_vendor',
+                                                value: vendorName
+                                            });
+                                        }
+
+                                        if (customerName) {
+                                            binTransfer.setValue({
+                                                fieldId: 'custbody_customer_of_rrnum',
+                                                value: customerName
+                                            });
+                                        }
+
+                                        break; // Break out of the loop if a match has already been found
+                                    }
+                                }
+                            }
+
+                            if (!match) {
+                                log.error({
+                                    title: 'Receiving Item Mismatch',
+                                    details: {
+                                        receivingId: receivingId,
+                                        RRnumber: RRnumber,
+                                        itemId: itemId
+                                    }
+                                });
+
+                                return {
+                                    success: false,
+                                    message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
+                                };
+                            }
+                        } else {
+                            log.debug({
+                                title: 'No results found for DR number',
+                                details: RRnumber
+                            });
+
+                            return {
+                                success: false,
+                                message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
+                            };
+                        }
                     }
                 }
             }
@@ -1599,9 +1976,13 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var lotArray = invtransferObj.lotArray;
             var department = invtransferObj.department.toLowerCase();
             var customer = invtransferObj.customer;
+            var issuedBy = '';
+            var issuedById = '';
             // var employee = invtransferObj.preparedBy.toLowerCase().split(" ").join("");
             if (whLocation == "789" || whLocation == 789 || whLocation == "834" || whLocation == 834) {
                 var employee = invtransferObj.preparedBy['value'].toLowerCase();
+                if (invtransferObj.issuedBy)
+                    issuedBy = invtransferObj.issuedBy['value'].toLowerCase();
             } else {
                 var employee = invtransferObj.preparedBy.toLowerCase();
             }
@@ -1611,31 +1992,294 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var RMissuance = '';
             var DRnumber = '';
             var vendor = '';
+            var customerName = '';
+            var match = false;
             if (invtransferObj.RMissuance)
                 RMissuance = invtransferObj.RMissuance;
 
             if (invtransferObj.DRnumber) {
                 DRnumber = invtransferObj.DRnumber;
 
-                var ItemReceiptSearch = search.create({
+                var itemReceiptSearch = search.create({
                     type: search.Type.ITEM_RECEIPT,
                     filters: [
                         ['custbody28', 'is', DRnumber]
                     ],
-                    columns: ['entity']
+                    columns: [
+                        search.createColumn({ name: 'internalid' }),
+                        search.createColumn({ name: 'tranid' }),
+                        search.createColumn({ name: 'entity' }),
+                        search.createColumn({ name: 'custbody41' }),
+                        search.createColumn({ name: 'trandate' })
+                    ]
                 });
 
-                var ItemReceiptResult = ItemReceiptSearch.run().getRange({
+                var itemReceiptResults = itemReceiptSearch.run().getRange({
                     start: 0,
-                    end: 1
+                    end: 999
                 });
 
-                if (ItemReceiptResult && ItemReceiptResult.length > 0) {
-                    log.debug('Item Receipt Found', 'Customer: ' + ItemReceiptResult[0].getValue({ name: 'entity' }));
+                log.debug({
+                    title: 'itemReceiptResults',
+                    details: itemReceiptResults
+                });
 
-                    vendor = ItemReceiptResult[0].getValue({
-                        name: 'entity'
+                if (itemReceiptResults && itemReceiptResults.length > 0) {
+                    for (var i = 0; i < itemReceiptResults.length; i++) {
+                        if (match) {
+                            break; 
+                        }
+
+                        var itemReceiptId = itemReceiptResults[i].getValue({
+                            name: 'internalid'
+                        });
+
+                        var itemReceiptRecord = record.load({
+                            type: record.Type.ITEM_RECEIPT,
+                            id: itemReceiptId,
+                            isDynamic: false
+                        });
+
+                        log.debug({
+                            title: 'itemReceiptRecord',
+                            details: itemReceiptRecord.getValue({
+                                fieldId: 'tranid'
+                            })
+                        });
+
+                        var sublistCount = itemReceiptRecord.getLineCount({
+                            sublistId: 'item'
+                        });
+
+                        log.debug({
+                            title: 'sublistCount',
+                            details: sublistCount
+                        });
+
+                        for (var j = 0; j < sublistCount; j++) {
+                            var itemReceiptItemId = itemReceiptRecord.getSublistValue({
+                                sublistId: 'item',
+                                fieldId: 'item',
+                                line: j
+                            });
+
+                            log.debug({
+                                title: 'itemReceiptItemId vs itemId | line ' + j,
+                                details: itemReceiptItemId + ' vs ' + itemId
+                            });
+
+                            if (itemReceiptItemId == itemId) {
+                                match = true;
+                                vendor = itemReceiptRecord.getValue({
+                                    fieldId: 'entity'
+                                });
+
+                                customerName = itemReceiptRecord.getText({
+                                    fieldId: 'custbody41'
+                                });
+
+                                break; // Exit the loop once a match is found
+                            }
+                        }
+                    }
+
+                    if (!match) {
+                        log.error({
+                            title: 'No Matching Item Receipt Transaction',
+                            details: {
+                                DRnumber: DRnumber,
+                                itemId: itemId,
+                                whLocation: whLocation
+                            }
+                        });
+
+                        return {
+                            success: false,
+                            message:
+                                'No Item Receipt found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
+                        };
+                    }
+                } else if (
+                    (!results || results.length === 0) &&
+                    ['789', '834'].indexOf(String(whLocation)) !== -1) {
+                    var inventoryAdjustmentSearch = search.create({
+                        type: search.Type.INVENTORY_ADJUSTMENT,
+                        filters: [
+                            ['custbody28', 'is', DRnumber]
+                        ],
+                        columns: [
+                            search.createColumn({ name: 'internalid' }),
+                            search.createColumn({ name: 'tranid' }),
+                            search.createColumn({ name: 'custbodycust_sfli_vendor' }),
+                            search.createColumn({ name: 'trandate' })
+                        ]
                     });
+
+                    var adjustmentResults = inventoryAdjustmentSearch.run().getRange({
+                        start: 0,
+                        end: 999
+                    });
+
+                    if (adjustmentResults && adjustmentResults.length > 0) {
+                        for (var i = 0; i < adjustmentResults.length; i++) {
+                            if (match) {
+                                break;
+                            }
+                            var itemAdjustmentId = adjustmentResults[i].getValue({
+                                name: 'internalid'
+                            });
+
+                            var itemAdjustmentRecord = record.load({
+                                type: record.Type.INVENTORY_ADJUSTMENT,
+                                id: itemAdjustmentId,
+                                isDynamic: false
+                            });
+                            var sublistCount = itemAdjustmentRecord.getLineCount({
+                                sublistId: 'inventory'
+                            });
+
+                            for (var j = 0; j < sublistCount; j++) {
+                                var adjustmentItemId = itemAdjustmentRecord.getSublistValue({
+                                    sublistId: 'inventory',
+                                    fieldId: 'item',
+                                    line: j
+                                });
+
+                                if (adjustmentItemId == itemId) {
+                                    match = true;
+                                    vendor = itemAdjustmentRecord.getValue({
+                                        fieldId: 'custbodycust_sfli_vendor'
+                                    });
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (!match) {
+                            log.error({
+                                title: 'No Matching Item Adjustment Transaction',
+                                details: {
+                                    DRnumber: DRnumber,
+                                    itemId: itemId,
+                                    whLocation: whLocation
+                                }
+                            });
+
+                            return {
+                                success: false,
+                                message: 'No matching Item Adjustment found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
+                            };
+                        }
+                    } else {
+                        var receivingSearch = search.load({
+                            id: 'customsearch5160'
+                        });
+
+                        var receivingFilters = receivingSearch.filters;
+
+                        receivingFilters = receivingFilters.filter(function (filter) {
+                            return filter.name !== 'trandate';
+                        });
+
+                        receivingFilters.push(search.createFilter({
+                            name: 'custbody28',
+                            operator: search.Operator.CONTAINS,
+                            values: DRnumber
+                        }));
+
+                        receivingSearch.filters = receivingFilters;
+
+                        var receivingResults = receivingSearch.run().getRange({
+                            start: 0,
+                            end: 999
+                        });
+
+                        if (receivingResults && receivingResults.length > 0) {
+                            for (var i = 0; i < receivingResults.length; i++) {
+                                if (match) {
+                                    break;
+                                }
+
+                                var ReceivingId = receivingResults[i].getValue({
+                                    name: 'internalid'
+                                });
+
+                                var itemReceiptRecord = record.load({
+                                    type: record.Type.ITEM_RECEIPT,
+                                    id: ReceivingId,
+                                    isDynamic: false
+                                });
+
+                                var sublistCount = itemReceiptRecord.getLineCount({
+                                    sublistId: 'item'
+                                });
+
+                                for (var j = 0; j < sublistCount; j++) {
+                                    var receivingItemId = itemReceiptRecord.getSublistValue({
+                                        sublistId: 'item',
+                                        fieldId: 'item',
+                                        line: j
+                                    });
+
+                                    if (receivingItemId == itemId) {
+                                        match = true;
+                                        vendor = itemReceiptRecord.getValue({
+                                            fieldId: 'mainname',
+                                            label: 'Supplier/Customer'
+                                        });
+
+                                        customerName = itemReceiptRecord.getText({
+                                            fieldId: 'custbody41'
+                                        });
+                                        break; // Exit the loop once a match is found
+                                    }
+                                }
+                            }
+
+                            if (!match) {
+                                log.error({
+                                    title: 'No Matching Receiving Transaction',
+                                    details: {
+                                        DRnumber: DRnumber,
+                                        itemId: itemId,
+                                        whLocation: whLocation
+                                    }
+                                });
+
+                                return {
+                                    success: false,
+                                    message: 'No matching Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
+                                };
+                            }
+                        } else {
+                            log.error({
+                                title: 'No Matching Receiving Transaction',
+                                details: {
+                                    DRnumber: DRnumber,
+                                    itemId: itemId,
+                                    whLocation: whLocation
+                                }
+                            });
+
+                            var itemName = search.lookupFields({
+                                type: search.Type.ITEM,
+                                id: itemId,
+                                columns: ['itemid']
+                            });
+
+                            return {
+                                success: false,
+                                message:
+                                    'No Item Receipt, Inventory Adjustment, or Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemName.itemid + ']'
+                            };
+                        }
+                    }
+                } else {
+                    return {
+                        success: false,
+                        message:
+                            'No Item Receipt found for DR# [' + DRnumber + '] and Item [' + itemName.itemid + ']'
+                    };
                 }
             }
 
@@ -1733,8 +2377,18 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             });
 
             invTransfer.setValue({
+                fieldId: 'custbody_customer_of_rrnum',
+                value: customerName
+            });
+
+            invTransfer.setValue({
+                fieldId: 'custbody54',
+                value: invtransferObj.DRnumber
+            });
+
+            invTransfer.setValue({
                 fieldId: 'custbody396',
-                value: DRnumber
+                value: invtransferObj.DRnumber
             });
 
             if (itemType == "assemblyitem") {
@@ -1976,6 +2630,18 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             log.debug('Employee', employee);
             log.debug('Query Result', queryResult.results[0].values);
 
+            if (issuedBy) {
+                var queryResult2 = query.runSuiteQL({
+                    // query: "SELECT (select id from department where lower(name) LIKE '" + department + "') as Department, (select id from customer where companyname like '" + customer + "') as Customer, (select id from employee where lower(concat(concat(firstname, middlename), lastname)) like '" + employee + "') as Employee",
+                    query: "SELECT (select id from department where lower(name) LIKE '" + department + "') as Department, (select id from customer where companyname like '" + customer + "') as Customer, (select id from employee where lower(entityid) like '" + issuedBy + "') as Employee",
+                });
+
+                log.debug('Issuer', issuedBy);
+                log.debug('Query Result', queryResult2.results[0].values);
+
+                issuedById = queryResult2.results[0].values[2];
+            }
+
             // [9,7428,14974]
 
             var departmentId = queryResult.results[0].values[0];
@@ -1984,13 +2650,31 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
             var employeeId = queryResult.results[0].values[2];
 
-            var deliveryDate = new Date(Date.parse(invtransferObj.deliveryDate));
+            /* var deliveryDate = new Date(Date.parse(invtransferObj.deliveryDate));
 
             log.debug('Delivery Date', deliveryDate);
 
             invTransfer.setValue({
                 fieldId: 'custbody_kpthdateofdelivery',
                 value: deliveryDate,
+            }); */
+
+            var dateString = String(invtransferObj.deliveryDate).trim();
+
+            var parts = dateString.split('/');
+
+            var day = parseInt(parts[0], 10);
+            var month = parseInt(parts[1], 10) - 1;
+            var year = parseInt(parts[2], 10);
+
+            var deliveryDate = new Date(year, month, day);
+
+            log.debug('Original Delivery Date', dateString);
+            log.debug('Parsed Delivery Date', deliveryDate);
+
+            invTransfer.setValue({
+                fieldId: 'custbody_kpthdateofdelivery',
+                value: deliveryDate
             });
 
             invTransfer.setValue({
@@ -2007,6 +2691,13 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                 fieldId: 'custbody1',
                 value: employeeId,
             });
+
+            if (issuedById) {
+                invTransfer.setValue({
+                    fieldId: 'custbody566',
+                    value: issuedById,
+                });
+            }
 
             invTransfer.setValue({
                 fieldId: 'custbody365',

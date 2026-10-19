@@ -378,8 +378,8 @@
                     <th class="invoice-col">INVOICE #</th>
                     <th class="dr-col">D.R. #</th>
                     <th class="amount-header-col" colspan="2">AMOUNT</th>
-                    <th class="remarks-col">REMARKS</th>
-                    <th class="due-col last-col">DUE DATE</th>
+                    <th class="due-col">DUE DATE</th>
+                    <th class="remarks-col last-col">REMARKS</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -446,17 +446,27 @@
                           <td>Noted by :</td>
                           <td>Approved by:</td>
                         </tr>
+                      </table>
+                      <table class="sign-table" style="margin-bottom: -25px; margin-top: -25px; z-index: 1">
                         <tr>
-                          <td class="sign-name">{preparedBy}</td>
-                          <td class="sign-name">{checkedBy}</td>
-                          <td class="sign-name">{notedBy}</td>
-                          <td class="sign-name">{approvedBy}</td>
+                          <td style="text-align: center;"><img style="padding-right: 73px; padding-left: 60px;" width="100px" height="50px" src="https://3389427.app.netsuite.com/core/media/media.nl?id=436215&c=3389427&h=tRsdgt3odscTkeOYniZB0vGhBRZk7h8TxBYEn1XhtPttE5HV&fcts=20261012021846&whence="/></td>
+                          <td style="text-align: center;"><img style="padding-right: 73px; padding-left: 35px;" width="100px" height="50px" src="https://3389427.app.netsuite.com/core/media/media.nl?id=436217&c=3389427&h=_emgvIdfJga64XIYbtW4UwAYkzHeNoti9_DNQq__9eFCe1Ia&fcts=20261012021858&whence="/></td>
+                          <td style="text-align: center;"><img style="padding-right: 73px; padding-left: 35px;" width="100px" height="50px" src="https://3389427.app.netsuite.com/core/media/media.nl?id=436218&c=3389427&h=Nhhkc8XFW_yRpOS-tX4fvtMkxQAF5pdieb6Js5Bl9wEbGW5L&fcts=20261012021904&whence="/></td>
+                          <td style="text-align: center;"><img style="padding-right: 73px; padding-left: 35px;" width="100px" height="50px" src="https://3389427.app.netsuite.com/core/media/media.nl?id=436216&c=3389427&h=tFh8EJKMjQ-uEOcP8JmkWMfRUAKuoGRegZrJNGIP0MCceC7w&fcts=20261012021852&whence="/></td>
+                        </tr>
+                      </table>
+                      <table class="sign-table" style="margin-top: -25px;">
+                        <tr>
+                          <td class="sign-name" style="text-align: center;">{preparedBy}</td>
+                          <td class="sign-name" style="text-align: center;">{checkedBy}</td>
+                          <td class="sign-name" style="text-align: center;">{notedBy}</td>
+                          <td class="sign-name" style="text-align: center;">{approvedBy}</td>
                         </tr>
                         <tr>
-                          <td>{preparedByTitle}</td>
-                          <td>{checkedByTitle}</td>
-                          <td>{notedByTitle}</td>
-                          <td>{approvedByTitle}</td>
+                          <td style="text-align: center;">{preparedByTitle}</td>
+                          <td style="text-align: center;">{checkedByTitle}</td>
+                          <td style="text-align: center;">{notedByTitle}</td>
+                          <td style="text-align: center;">{approvedByTitle}</td>
                         </tr>
                       </table>
                       <br /><br /><br />

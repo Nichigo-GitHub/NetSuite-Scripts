@@ -219,14 +219,14 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
         html = replaceAll(html, '{currentTransactionAmount}', formatAmount(currentTransactionAmount, currencyForAmount));
         /* html = replaceAll(html, '{currentTransactionLabel}', escapeHtml(getMonthYear(dateTo) + ' TRANSACTION')); */
         html = replaceAll(html, '{totalAmountToBePaid}', formatAmount(totalAmount, currencyForAmount));
-        html = replaceAll(html, '{preparedBy}', preparedBy);
-        html = replaceAll(html, '{preparedByTitle}', 'Staff');
-        html = replaceAll(html, '{checkedBy}', 'RAMOS, RIZZA');
-        html = replaceAll(html, '{checkedByTitle}', 'MPD & Logistics Manager');
-        html = replaceAll(html, '{approvedBy}', 'KANEHIRA, YUJI');
-        html = replaceAll(html, '{approvedByTitle}', 'President');
-        html = replaceAll(html, '{notedBy}', 'LUBAG, SHIELA');
-        html = replaceAll(html, '{notedByTitle}', 'Assistant Vice President');
+        html = replaceAll(html, '{preparedBy}', /* preparedBy */ 'Laarni Vistro');
+        html = replaceAll(html, '{preparedByTitle}', 'Sr. Accounting Staff');
+        html = replaceAll(html, '{checkedBy}', 'Angela Jachelle Quiton');
+        html = replaceAll(html, '{checkedByTitle}', 'Sr. Accounting Supervisor');
+        html = replaceAll(html, '{approvedBy}', 'Evangeline Ortillo');
+        html = replaceAll(html, '{approvedByTitle}', 'Vice President');
+        html = replaceAll(html, '{notedBy}', 'Grace Mañacop');
+        html = replaceAll(html, '{notedByTitle}', 'Sr. Accounting Manager');
         html = replaceAll(html, '{controlNo}', escapeHtml(controlNum));
         html = replaceAll(html, '{soaDueDate}', escapeHtml(formatDate(farthestDueDate || dateTo)));
         html = replaceAll(html, '{rowsPerPage}', rowsPerPage);
@@ -238,7 +238,7 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
             html = replaceAll(html, '{LastPageNumberUnderTable}', '');
         }
         if (detailRows.length >= ROWS_PER_PAGE || detailRows.length <= ROWS_PER_PAGE && addLastPageHeader !== '') {
-            if (calculateActualTotalPages(detailRows.length, rowsPerPage) <= 2) {
+            if (calculateActualTotalPages(detailRows.length, rowsPerPage) < 2) {
                 html = replaceAll(html, '{LastPageNumberUnderTable}', addPageNumberRow(calculateTotalPages(detailRows.length, rowsPerPage), calculateTotalPages(detailRows.length, rowsPerPage) + 1));
                 html = replaceAll(html, '{lastPageNumber}', addLastPageNumberRow(calculateActualTotalPages(detailRows.length, rowsPerPage), calculateActualTotalPages(detailRows.length, rowsPerPage) + 1));
             } else {
@@ -249,6 +249,28 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
             html = replaceAll(html, '{lastPageNumber}', '');
         }
         html = replaceAll(html, '{totalHtmlPages}', calculateActualTotalPages(detailRows.length, rowsPerPage));
+
+        var pdfFileName = controlNum + ' [' + customer + ']';
+
+        // Remove characters that are invalid in Windows filenames.
+        pdfFileName = pdfFileName.replace(/[\\/:*?"<>|]/g, '-').trim();
+
+        // Set the browser document title, which Edge typically uses
+        // as the suggested filename when printing to PDF.
+        var titleTag = '<title>' + escapeHtml(pdfFileName) + '</title>';
+
+        if (/<title\b[^>]*>[\s\S]*?<\/title>/i.test(html)) {
+            html = html.replace(
+                /<title\b[^>]*>[\s\S]*?<\/title>/i,
+                titleTag
+            );
+        } else if (/<head\b[^>]*>/i.test(html)) {
+            html = html.replace(/<head\b[^>]*>/i, function (headTag) {
+                return headTag + titleTag;
+            });
+        } else {
+            html = titleTag + html;
+        }
 
         response.setHeader({
             name: 'Content-Type',
@@ -332,7 +354,6 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
     }
 
     function calculateActualTotalPages(totalRows, rowsPerPage) {
-
         if (totalRows <= rowsPerPage)
             return 1;
 
@@ -343,8 +364,6 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
         if (lastPageRows === 0)
             lastPageRows = rowsPerPage;
 
-
-        // balance + signatory moves to another page
         if (lastPageRows > 10 && lastPageRows < rowsPerPage) {
             return tablePages + 1;
         }
@@ -510,8 +529,8 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
             '<th class="invoice-col">INVOICE #</th>' +
             '<th class="dr-col">D.R. #</th>' +
             '<th class="amount-header-col" colspan="2">AMOUNT</th>' +
-            '<th class="remarks-col">REMARKS</th>' +
-            '<th class="due-col last-col">DUE DATE</th>' +
+            '<th class="due-col">DUE DATE</th>' +
+            '<th class="remarks-col last-col">REMARKS</th>' +
             '</tr>' +
             '</thead>';
     }
@@ -525,8 +544,8 @@ define(['N/record', 'N/runtime', 'N/format', 'N/log'], function (record, runtime
             '<td class="dr-col">' + escapeHtml(drNo) + '</td>' +
             '<td class="currency-col">' + currency + '</td>' +
             '<td class="amount-col">' + amount + '</td>' +
-            '<td class="remarks-col">' + escapeHtml(remarks) + '</td>' +
             '<td class="due-col">' + escapeHtml(dueDate) + '</td>' +
+            '<td class="remarks-col">' + escapeHtml(remarks) + '</td>' +
             '</tr>';
     }
 

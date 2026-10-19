@@ -14,15 +14,15 @@ define(['N/record', 'N/search', 'N/log'], function (record, search, log) {
         log.debug('invoiceNum', invoiceNum);
         log.debug('DR number', DRno);
 
-        if (invoiceNum) {
+        /* if (invoiceNum) {
             log.debug('Already have Invoice number ', invoiceNum);
             return;
-        } else {
-            if (context.type != context.UserEventType.CREATE) {
-                log.debug('Context type is not CREATE Exiting script.', context.type);
+        } else { */
+            if (context.type != context.UserEventType.EDIT) {
+                log.debug('Context type is not EDIT Exiting script.', context.type);
                 return;
             }
-        }
+        // }
 
         if (customForm !== '123') {
             log.debug('Custom form does not match. Exiting script.', customForm);

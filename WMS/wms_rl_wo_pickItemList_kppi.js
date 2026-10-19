@@ -3,9 +3,9 @@
  * @NScriptType Restlet
  * @NModuleScope Public
  */
-define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kppi', 'N/query', 'N/search'],
+define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kppi', 'N/query', 'N/search', 'N/record'],
 
-    function (utility, translator, Big, woUtility, query, search) {
+    function (utility, translator, Big, woUtility, query, search, record) {
 
         function doPost(requestBody) {
 
@@ -246,6 +246,10 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
             for (var rbaIndex = 0; rbaIndex < objRecommendedPickPathBinDetails.length; rbaIndex++) {
                 log.debug('rbaIndex loop', { rbaIndex: rbaIndex, rbaEntry: objRecommendedPickPathBinDetails[rbaIndex] });
                 var pickPathItemInternalId = objRecommendedPickPathBinDetails[rbaIndex]['itemInternalId'];
+                var woRecord = record.load({
+                    type: record.Type.WORK_ORDER,
+                    id: woItemListResults[0]['internalid'],
+                });
                 for (var itemListIndex = 0; itemListIndex < woItemListResults.length; itemListIndex++) {
                     var vwoitemId = woItemListResults[itemListIndex]['item'];
                     if (pickPathItemInternalId == vwoitemId &&
@@ -258,6 +262,30 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                         var overPickedQuantity = 0;
                         var vnitemType = woItemListResults[itemListIndex]['Type'];
                         var vwoitem = woItemListResults[itemListIndex]['itemText'];
+                        var i = 1;
+                        var vwoitemwip = '----';
+                        var itemSource = woRecord.getSublistValue({
+                            sublistId: 'item',
+                            fieldId: 'itemsource',
+                            line: itemListIndex
+                        });
+
+                        // Potentially available on the loaded line
+                        var indentLevel = woRecord.getSublistValue({
+                            sublistId: 'item',
+                            fieldId: 'indentlevel',
+                            line: itemListIndex
+                        });
+                        log.debug('Processing work order item', woItemListResults[itemListIndex]);
+                        if (indentLevel == 1) {
+                            var i = itemListIndex - 1;
+
+                            while (i >= 0 && woItemListResults[i]['Type'] != 'Assembly')
+                                i--;
+
+                            if (i >= 0)
+                                vwoitemwip = woItemListResults[i]['itemText'];
+                        }
                         vwoitemId = woItemListResults[itemListIndex]['item'];
                         var vwoitemLine = woItemListResults[itemListIndex]['line'];
                         var binName = objRecommendedPickPathBinDetails[rbaIndex]['binnumber'];
@@ -362,6 +390,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                         else
                             workOrderDtl['remQty'] = parseFloat(parseFloat(vWoreminQty).toFixed(8));
 
+                        workOrderDtl['wipitemName'] = vwoitemwip;
                         workOrderDtl['itemName'] = vwoitem;
                         workOrderDtl['remQtyval'] = parseFloat(parseFloat(vWoreminQty).toFixed(8));
                         workOrderDtl['salesDesc'] = utility.isValueValid(woItemListResults[itemListIndex]['salesdescription']) ? woItemListResults[itemListIndex]['salesdescription'] : null;

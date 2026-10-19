@@ -10,7 +10,13 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
     var searchFulfillment = true;
     var contextMode = '';
     var forecastDRSSnapshot = {};
+    var memberItemsCache = {};
+    var itemActiveCache = {};
+    var DEBUG_LOGS = false;
     var userObj = runtime.getCurrentUser();
+    if (!DEBUG_LOGS) {
+        log.debug = function () {};
+    }
     const sublistId = 'recmachcustrecord783';
     const fieldIdsToCheck = [
         'custrecord788', 'custrecord789', 'custrecord790', 'custrecord791',
@@ -34,6 +40,65 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     ];
+
+    function collectSearchResults(searchObj, pageSize) {
+        var collectedResults = [];
+        var searchRunner = searchObj.run();
+        var start = 0;
+        var batch;
+
+        do {
+            batch = searchRunner.getRange({
+                start: start,
+                end: start + pageSize
+            }) || [];
+
+            if (batch.length) {
+                collectedResults = collectedResults.concat(batch);
+            }
+
+            start += pageSize;
+        } while (batch.length === pageSize);
+
+        return collectedResults;
+    }
+
+    function setSublistValuesOnAllLines(currentRecord, valuesByFieldId) {
+        var lineCount = currentRecord.getLineCount({
+            sublistId: sublistId
+        });
+
+        for (var i = 0; i < lineCount; i++) {
+            currentRecord.selectLine({
+                sublistId: sublistId,
+                line: i
+            });
+
+            for (var fieldId in valuesByFieldId) {
+                if (valuesByFieldId.hasOwnProperty(fieldId)) {
+                    currentRecord.setCurrentSublistValue({
+                        sublistId: sublistId,
+                        fieldId: fieldId,
+                        value: valuesByFieldId[fieldId]
+                    });
+                }
+            }
+
+            currentRecord.commitLine({
+                sublistId: sublistId
+            });
+        }
+    }
+
+    function isSearchResultItemActive(result) {
+        var inactiveValue = result.getValue({
+            name: 'isinactive',
+            join: 'item',
+            summary: search.Summary.GROUP
+        });
+
+        return inactiveValue !== true && inactiveValue !== 'T';
+    }
 
     // Page Init Function - Loads when the form is loaded
     function pageInit(context) {
@@ -178,23 +243,10 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                     columns: ['custrecorddrs_name']
                 });
 
-                var hasMatch = false;
-                drsSearch.run().each(function (result) {
-                    var matchedName = result.getValue({
-                        name: 'custrecorddrs_name'
-                    });
-
-                    log.debug({
-                        title: 'DRS Search Result',
-                        details: 'Matched Name: ' + matchedName + ', Target Name: ' + drsName
-                    });
-
-                    if (matchedName == drsName) {
-                        hasMatch = true;
-                    }
-
-                    return false;
-                });
+                var hasMatch = drsSearch.run().getRange({
+                    start: 0,
+                    end: 1
+                }).length > 0;
 
                 if (hasMatch) {
                     dialog.alert({
@@ -247,30 +299,12 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
 
             var year = currentDate.getFullYear();
 
-            if (advanceStatus == 1 && currentMonthValue == 12) {
-                year = currentDate.getFullYear() + 1;
-
-                var lineCount = currentRecord.getLineCount({
-                    sublistId: sublistId
-                });
-
-                for (var i = 0; i < lineCount; i++) {
-                    currentRecord.selectLine({
-                        sublistId: sublistId,
-                        line: i
-                    });
-
-                    currentRecord.setCurrentSublistValue({
-                        sublistId: sublistId,
-                        fieldId: 'custrecord856',
-                        value: currentDate.getFullYear() + 1
-                    });
-
-                    currentRecord.commitLine({
-                        sublistId: sublistId
+                if (advanceStatus == 1 && currentMonthValue == 12) {
+                    year = currentDate.getFullYear() + 1;
+                    setSublistValuesOnAllLines(currentRecord, {
+                        custrecord856: currentDate.getFullYear() + 1
                     });
                 }
-            }
 
             if (IPDDRS) {
                 currentRecord.setValue({
@@ -284,24 +318,9 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 });
             }
 
-            var lineCount = currentRecord.getLineCount({
-                sublistId: sublistId
+            setSublistValuesOnAllLines(currentRecord, {
+                custrecord846: advanceDRSmonthValue
             });
-
-            for (var i = 0; i < lineCount; i++) {
-                currentRecord.selectLine({
-                    sublistId: sublistId,
-                    line: i
-                });
-                currentRecord.setCurrentSublistValue({
-                    sublistId: sublistId,
-                    fieldId: 'custrecord846',
-                    value: advanceDRSmonthValue
-                });
-                currentRecord.commitLine({
-                    sublistId: sublistId
-                });
-            }
         }
 
         if (context.fieldId === 'custrecord838') {
@@ -341,62 +360,19 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 isFieldChangeScriptActive = false;
 
                 try {
-                    var lineCount = currentRecord.getLineCount({
-                        sublistId: sublistId
+                    setSublistValuesOnAllLines(currentRecord, {
+                        custrecord835: 0,
+                        custrecord845: 0,
+                        custrecord846: parseInt(month, 10) + 1
                     });
-
-                    for (var i = 0; i < lineCount; i++) {
-                        currentRecord.selectLine({
-                            sublistId: sublistId,
-                            line: i
-                        });
-
-                        currentRecord.setCurrentSublistValue({
-                            sublistId: sublistId,
-                            fieldId: 'custrecord835',
-                            value: 0
-                        });
-
-                        currentRecord.setCurrentSublistValue({
-                            sublistId: sublistId,
-                            fieldId: 'custrecord845',
-                            value: 0
-                        });
-
-                        currentRecord.setCurrentSublistValue({
-                            sublistId: sublistId,
-                            fieldId: 'custrecord846',
-                            value: parseInt(month) + 1
-                        });
-
-                        currentRecord.commitLine({
-                            sublistId: sublistId
-                        });
-                        log.debug('Updated Sublist Line', 'Line ' + i + ' updated');
-                    }
                 } finally {
                     isFieldChangeScriptActive = wasActive;
                     revert = true;
                 }
             } else if (advanceDRSValue == 2) {
-                var lineCount = currentRecord.getLineCount({
-                    sublistId: sublistId
+                setSublistValuesOnAllLines(currentRecord, {
+                    custrecord846: currentMonthValue
                 });
-
-                for (var i = 0; i < lineCount; i++) {
-                    currentRecord.selectLine({
-                        sublistId: sublistId,
-                        line: i
-                    });
-                    currentRecord.setCurrentSublistValue({
-                        sublistId: sublistId,
-                        fieldId: 'custrecord846',
-                        value: currentMonthValue
-                    });
-                    currentRecord.commitLine({
-                        sublistId: sublistId
-                    });
-                }
 
                 if (contextMode === 'create' && revert) {
                     searchFulfillment = true;
@@ -1126,29 +1102,21 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                         name: 'line',
                         summary: search.Summary.GROUP,
                         label: 'Line'
+                    }),
+                    search.createColumn({
+                        name: 'isinactive',
+                        join: 'item',
+                        summary: search.Summary.GROUP,
+                        label: 'Item Inactive'
                     })
                 ]
             });
 
-            var pageSize = 100,
-                start = 0,
-                resultCount = 0;
-
-            var SOResults = [];
-
-            do {
-                var salesOrderResults = salesorderSearchObj.run().getRange({
-                    start: start,
-                    end: start + pageSize
-                });
-                SOResults = SOResults.concat(salesOrderResults);
-                resultCount = salesOrderResults.length;
-                start += pageSize;
-            } while (resultCount === pageSize);
+            var SOResults = collectSearchResults(salesorderSearchObj, 100);
 
             var results = {}; // Dictionary to store results
 
-            salesorderSearchObj.run().each(function (result) {
+            SOResults.forEach(function (result) {
                 var itemCode = result.getText({
                     name: 'item',
                     summary: search.Summary.GROUP
@@ -1186,12 +1154,15 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                     summary: search.Summary.GROUP
                 });
 
+                var isActive = isSearchResultItemActive(result);
+
                 // Ensure the item exists in the dictionary
                 if (!results[itemId]) {
                     results[itemId] = {
                         "Item ID": itemId,
                         "Item Code": itemCode,
                         "Item Description": itemDescription,
+                        "Is Active": isActive,
                         "Quantity": [],
                         "Total Quantity": 0,
                         "Remaining": remaining,
@@ -1214,7 +1185,6 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                     }
                 }
 
-                return true;
             });
 
             log.debug("Formatted SO Search Results", JSON.stringify(results));
@@ -1227,7 +1197,7 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                     details: 'Item ID: ' + itemId + ', Item Data: ' + JSON.stringify(itemData)
                 });
                 // Only process if item is active
-                if (isItemActive(itemId)) {
+                if (itemData["Is Active"]) {
                     if (!checkAndUpdateSublist(currentRecord, itemData, 'SO', customer, IPDDRS)) {
                         populateSublistLine(currentRecord, itemData, contextMode, 'SO', customer, IPDDRS);
                     }
@@ -1243,26 +1213,9 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 loadItemFulfillment(currentRecord, customer)
             }
 
-            var lineCount = currentRecord.getLineCount({
-                sublistId: sublistId
+            setSublistValuesOnAllLines(currentRecord, {
+                custrecord856: currentDate.getFullYear()
             });
-
-            for (var i = 0; i < lineCount; i++) {
-                currentRecord.selectLine({
-                    sublistId: sublistId,
-                    line: i
-                });
-
-                currentRecord.setCurrentSublistValue({
-                    sublistId: sublistId,
-                    fieldId: 'custrecord856',
-                    value: currentDate.getFullYear()
-                });
-
-                currentRecord.commitLine({
-                    sublistId: sublistId
-                });
-            }
 
             if (contextMode === 'edit') {
                 cleanDeduplicateAndTally(currentRecord, results);
@@ -1417,29 +1370,19 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
             }, {
                 name: "mainname",
                 summary: "GROUP"
+            }, {
+                name: "isinactive",
+                join: "item",
+                summary: "GROUP"
             }]
         })
 
-        var pageSize = 100,
-            start = 0,
-            resultCount = 0;
-
-        var DRResults = [];
-
-        do {
-            var fulfillmentResults = fulfillmentSearchObj.run().getRange({
-                start: start,
-                end: start + pageSize
-            });
-            DRResults = DRResults.concat(fulfillmentResults);
-            resultCount = fulfillmentResults.length;
-            start += pageSize;
-        } while (resultCount === pageSize);
+        var DRResults = collectSearchResults(fulfillmentSearchObj, 100);
 
         var results = [];
         isFieldChangeScriptActive = false;
 
-        fulfillmentSearchObj.run().each(function (result) {
+        DRResults.forEach(function (result) {
             results.push({
                 item: result.getText({
                     name: 'item',
@@ -1461,15 +1404,18 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 customer: result.getText({
                     name: 'mainname',
                     summary: search.Summary.GROUP
-                })
+                }),
+                isActive: isSearchResultItemActive(result)
             });
-            return true;
         });
 
         log.debug('DR Search Results', JSON.stringify(results));
 
         // Process search results: Add or update sublist lines, and track matches
         DRResults.forEach(function (result) {
+            if (!isSearchResultItemActive(result)) {
+                return;
+            }
             if (!checkAndUpdateSublist(currentRecord, result, 'DR', customer, IPDDRS)) {
                 // If result is not found in sublist, add a new line
                 populateSublistLine(currentRecord, result, contextMode, 'DR', customer, IPDDRS);
@@ -2695,6 +2641,10 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
 
     // Function to fetch components or member items of an item
     function getMemberItems(itemId) {
+        if (memberItemsCache.hasOwnProperty(itemId)) {
+            return memberItemsCache[itemId];
+        }
+
         var memberItems = [];
 
         try {
@@ -2720,6 +2670,7 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
             log.error('Error fetching member items', e.message);
         }
 
+        memberItemsCache[itemId] = memberItems;
         return memberItems;
     }
 
@@ -3029,15 +2980,21 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
 
     // Helper function to check if an item is active using lookupFields
     function isItemActive(itemId) {
+        if (itemActiveCache.hasOwnProperty(itemId)) {
+            return itemActiveCache[itemId];
+        }
+
         try {
             var lookup = search.lookupFields({
                 type: 'item',
                 id: itemId,
                 columns: ['isinactive']
             });
-            return lookup.isinactive !== true && lookup.isinactive !== 'T';
+            itemActiveCache[itemId] = lookup.isinactive !== true && lookup.isinactive !== 'T';
+            return itemActiveCache[itemId];
         } catch (e) {
             log.error('Error checking item active status', e.message);
+            itemActiveCache[itemId] = false;
             return false;
         }
     }

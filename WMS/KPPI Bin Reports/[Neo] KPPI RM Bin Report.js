@@ -8,104 +8,48 @@ define(['N/search'], function (search) {
         try {
             var results = [];
             var savedSearch = search.load({
-                id: 'customsearch5228'
+                id: 'customsearch5360'
             });
             var pagedData = savedSearch.runPaged({
                 pageSize: 1000
             });
 
-            /* var columns = savedSearch.columns || [];
-            var columnMeta = columns.map(function (column) {
+            var pageIndex = Number(context.pageIndex || 0);
+
+            if (pageIndex >= pagedData.pageRanges.length) {
                 return {
-                    name: column.name,
-                    join: column.join || '',
-                    summary: column.summary || '',
-                    label: column.label || '',
-                    type: column.type || ''
+                    results: [],
+                    pageIndex: pageIndex,
+                    totalPages: pagedData.pageRanges.length
                 };
+            }
+
+            var page = pagedData.fetch({
+                index: pageIndex
             });
 
-            results.push({
-                columns: columnMeta
-            });
+            var columns = savedSearch.columns;
 
-            pagedData.pageRanges.forEach(function (pageRange) {
-                var page = pagedData.fetch({
-                    index: pageRange.index
-                });
-
-                page.data.forEach(function (result) {
-                    var row = {};
-
-                    columns.forEach(function (column) {
-                        var key = column.name;
-                        if (column.join) {
-                            key = column.join + '_' + key;
-                        }
-                        if (column.summary) {
-                            key += '_' + column.summary;
-                        }
-
-                        row[key] = {
-                            value: result.getValue(column),
-                            text: result.getText(column)
-                        };
-                    });
-
-                    results.push(row);
-                });
-            }); */
-
-            pagedData.pageRanges.forEach(function (pageRange) {
-                var page = pagedData.fetch({ index: pageRange.index });
-                page.data.forEach(function (result) {
-                    var row = {
-                        bin: result.getText({
-                            name: 'binnumber',
-                            join: 'binOnHand',
-                            summary: search.Summary.GROUP,
-                            label: 'BIN'
-                        }),
-                        internalId: result.getValue({
-                            name: 'internalid',
-                            summary: search.Summary.GROUP,
-                            label: 'Internal ID'
-                        }),
-                        item: result.getValue({
-                            name: 'itemid',
-                            summary: search.Summary.GROUP,
-                            label: 'Item'
-                        }),
-                        desc: result.getValue({
-                            name: 'salesdescription',
-                            summary: search.Summary.GROUP,
-                            label: 'Description'
-                        }),
-                        qty: result.getValue({
-                            name: 'quantityonhand',
-                            join: 'binOnHand',
-                            summary: search.Summary.GROUP,
-                            label: 'Qty'
-                        }),
-                        dateReceived: result.getValue({
-                            name: 'formuladate',
-                            summary: search.Summary.MAX,
-                            label: 'Received Date'
-                        }),
-                        age: result.getValue({
-                            name: 'formulanumeric',
-                            summary: search.Summary.MIN,
-                            label: 'Age'
-                        })
-                    };
-                    results.push(row);
+            page.data.forEach(function (result) {
+                results.push({
+                    bin: result.getText(columns[0]),
+                    upc: result.getValue(columns[1]),
+                    item: result.getValue(columns[2]),
+                    desc: result.getValue(columns[3]),
+                    qty: result.getValue(columns[4]),
+                    drNum: result.getValue(columns[5]),
+                    supplier: result.getValue(columns[6]),
+                    age: result.getValue(columns[7]),
+                    customer: result.getText(columns[8])
                 });
             });
 
             log.debug('Results', results);
 
             return {
-                results: results
+                results: results,
+                pageIndex: pageIndex,
+                totalPages: pagedData.pageRanges.length
             };
 
         } catch (e) {

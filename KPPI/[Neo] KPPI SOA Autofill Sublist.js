@@ -6,7 +6,8 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
     function (search, record, currentRecord, log, format) {
         var isPopulatingSublist = false;
         var SUBLIST_ID = 'recmachcustrecord_kppi_soa_details_link';
-        var SAVED_SEARCH_ID = 'customsearch1793';
+        var SAVED_SEARCH_ID = 'customsearch5523';
+        // var SAVED_SEARCH_ID = 'customsearch1793';
         var customerAddressCache = {};
 
         function formatSearchDate(value) {
@@ -345,6 +346,12 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
                 }));
 
                 filters.push(search.createFilter({
+                    name: 'custbody527',
+                    operator: search.Operator.NONEOF,
+                    values: 1
+                }));
+
+                filters.push(search.createFilter({
                     name: 'currency',
                     operator: search.Operator.ANYOF,
                     values: Array.isArray(currencyId) ? currencyId : [currencyId]
@@ -422,7 +429,7 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
                         log.debug('columns[9]', columns[9]);
                         log.debug('columns[10]', columns[10]);
 
-                        if (!remarks.toString().includes('internal')) {
+                        if (!remarks.toString().includes('internal') || invoiceNo.toString().includes('DN-APV')) {
                             rec.selectNewLine({
                                 sublistId: sublistId
                             });

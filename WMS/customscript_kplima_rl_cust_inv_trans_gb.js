@@ -62,6 +62,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			var department = '',
 				customer = '',
 				preparedBy = '',
+				issuedBy = '',
 				inspectedBy = '',
 				DRnumber = '',
 				memo = '';
@@ -76,6 +77,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 					department = requestParams.department.label;
 					customer = requestParams.customer;
 					preparedBy = requestParams.preparedBy;
+					issuedBy = requestParams.issuedBy;
 					inspectedBy = requestParams.inspectedBy;
 					DRnumber = requestParams.DRnumber;
 					memo = requestParams.memo;
@@ -656,9 +658,15 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 												log.debug('tallyScanObj for inv transfer', tallyScanObj);
 											}
 											impactRec = fnInvTransfer(itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId,
-												toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber);
+												toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy);
 											log.debug('fninvtransfer', impactRec);
-
+											
+											if (utility.isValueValid(impactRec.success) && impactRec.success == false) {
+												log.debug('error 588', impactRec.message);
+												binValidateArray.errorMessage = impactRec.message;
+												binValidateArray.isValid = false;
+												return binValidateArray;
+											}
 
 											if (utility.isValueValid(impactRec.inventoryCountId)) {
 												invTransferArr.push(impactRec.inventoryCountId);
@@ -789,7 +797,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			return impactRec;
 		}
 
-		function fnInvTransfer(itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId, toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber) {
+		function fnInvTransfer(itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId, toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy) {
 			var invtransferObj = {};
 			var impactRec = {};
 
@@ -812,6 +820,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			invtransferObj.DRnumber = DRnumber;
 			invtransferObj.invTranID = invTranID;
 			invtransferObj.deliveryDate = deliveryDate.value;
+			invtransferObj.issuedBy = issuedBy;
 			invtransferObj.itemType = itemType;
 			invtransferObj.whLocation = warehouseLocationId;
 			invtransferObj.towhLocation = toWarehouseLocationId;

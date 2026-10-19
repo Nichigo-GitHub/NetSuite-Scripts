@@ -13,6 +13,12 @@ define(['N/log', 'N/runtime'], function(log, runtime) {
             case 1410:
                 return 'KPPI Laguna Warehouse : Raw Materials - M';
 
+            case 1239:
+                return 'KPPI Laguna Warehouse : Raw Materials - M';
+            
+            case 1388:
+                return 'KPPI Laguna Warehouse : Raw Materials - M';
+            
             default:
                 return '';
         }

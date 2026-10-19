@@ -32,6 +32,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                     var inventoryDetailLotOrSerialText = requestParams.inventoryDetailLotOrSerialText;
                     var inventoryDetailLotOrSerialId = requestParams.inventoryDetailLotOrSerialId;
                     var workorderOverpickingFlag = requestParams.workorderOverpickingFlag;
+                    var phantom = requestParams.phantom;
                     var binInternalIdArr = [];
 
                     if (whLocation.indexOf(':') !== -1) {
@@ -52,7 +53,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                         }
                     }
 
-                    log.debug('parsed variables', { whLocation: whLocation, transactionName: transactionName, transactionType: transactionType, itemInternalId: itemInternalId, transactionLineNo: transactionLineNo, transactionInternalId: transactionInternalId });
+                    log.debug('parsed variables', { whLocation: whLocation, transactionName: transactionName, transactionType: transactionType, itemInternalId: itemInternalId, transactionLineNo: transactionLineNo, transactionInternalId: transactionInternalId, phantom: phantom });
 
                     if (utility.isValueValid(whLocation) && utility.isValueValid(itemInternalId) && utility.isValueValid(transactionInternalId)
                         && utility.isValueValid(transactionLineNo) && utility.isValueValid(transactionName)) {

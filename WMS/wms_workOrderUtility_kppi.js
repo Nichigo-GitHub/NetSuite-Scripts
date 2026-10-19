@@ -443,351 +443,59 @@ define(['./wms_utility', 'N/search', 'N/runtime', 'N/record', 'N/config', 'N/for
 
 		//	Commented below function, becuase in workorder picking Bins are display from recommaned bin api
 		/*function getWOPickBinDetails(pickBinDetailsObj)
-	{   var itemName = pickBinDetailsObj['itemName'];
-	var getItemInternalId = pickBinDetailsObj['itemInternalId'];
-	var strItemGrp = pickBinDetailsObj['strItemGrp'];
-	var strItemFam = pickBinDetailsObj['strItemFamily'];
-	var getPreferBin = pickBinDetailsObj["preferBinId"];
-	var strLocation = pickBinDetailsObj["whLocationId"];
-	var strItemDept = pickBinDetailsObj["department"];
-	var strItemClass = pickBinDetailsObj["classes"];
-	var strOrderType = pickBinDetailsObj["strOrderType"];
-	var strvUnits = pickBinDetailsObj["strvUnits"];
-	var boolinclIBStageInvFlag =pickBinDetailsObj["boolinclIBStageInvFlag"];
-	var makeInvAvailFlagFromSelect = pickBinDetailsObj["makeInvAvailFlagFromSelect"];
-	var itemType = pickBinDetailsObj["itemType"];
-	var itemUnitType = pickBinDetailsObj["unitType"];
-	var itemStockUnit = pickBinDetailsObj["blnItemUnit"];
-	var getPreferBinId = pickBinDetailsObj["preferBinId"];
-	var selectedConversionRate = pickBinDetailsObj["selectedConversionRate"];
-	var currentConversionRate = pickBinDetailsObj["currentConversionRate"];
-	var invstatusarray=[];
-	var inventoryStatusFeature = utility.isInvStatusFeatureEnabled();
+			{   var itemName = pickBinDetailsObj['itemName'];
+			var getItemInternalId = pickBinDetailsObj['itemInternalId'];
+			var strItemGrp = pickBinDetailsObj['strItemGrp'];
+			var strItemFam = pickBinDetailsObj['strItemFamily'];
+			var getPreferBin = pickBinDetailsObj["preferBinId"];
+			var strLocation = pickBinDetailsObj["whLocationId"];
+			var strItemDept = pickBinDetailsObj["department"];
+			var strItemClass = pickBinDetailsObj["classes"];
+			var strOrderType = pickBinDetailsObj["strOrderType"];
+			var strvUnits = pickBinDetailsObj["strvUnits"];
+			var boolinclIBStageInvFlag =pickBinDetailsObj["boolinclIBStageInvFlag"];
+			var makeInvAvailFlagFromSelect = pickBinDetailsObj["makeInvAvailFlagFromSelect"];
+			var itemType = pickBinDetailsObj["itemType"];
+			var itemUnitType = pickBinDetailsObj["unitType"];
+			var itemStockUnit = pickBinDetailsObj["blnItemUnit"];
+			var getPreferBinId = pickBinDetailsObj["preferBinId"];
+			var selectedConversionRate = pickBinDetailsObj["selectedConversionRate"];
+			var currentConversionRate = pickBinDetailsObj["currentConversionRate"];
+			var invstatusarray=[];
+			var inventoryStatusFeature = utility.isInvStatusFeatureEnabled();
 
-	if(! utility.isValueValid(makeInvAvailFlagFromSelect))
-	{
-		makeInvAvailFlagFromSelect='All';
-	}
-	if(inventoryStatusFeature==true && makeInvAvailFlagFromSelect!=null && makeInvAvailFlagFromSelect!=''
-		&& makeInvAvailFlagFromSelect!='All')
-	{
-		if(makeInvAvailFlagFromSelect == 'T' || makeInvAvailFlagFromSelect == 'F')
-		{
-			invstatusarray=utility.getInventoryAvailableStatus(makeInvAvailFlagFromSelect);
-		}
-		else
-		{ 
-			invstatusarray=utility.getSelectedStatus(makeInvAvailFlagFromSelect);
-		}
-
-	}
-	var vmakeInvAvailFlag = true;
-	var vLocDetails = search.lookupFields({
-		type: search.Type.LOCATION,
-		id: strLocation,
-		columns: ['makeinventoryavailable']
-	});
-	vmakeInvAvailFlag = vLocDetails.makeinventoryavailable;
-	var vBinLocArr=[];
-	var vPickZoneArr=[];
-	var vBinIntIdExcludeArr = [];
-	var filterPref = [];
-	var inclIBStageInvFlagArr =[];
-	var stageLocArr = [];
-
-	if(utility.isValueValid(getPreferBin) )
-	{
-		var BinlocationSearch =  search.create({
-			type:'customlist_wmsse_bin_loc_type',
-			columns:[{
-				name: 'name'}]
-		});
-		var	 BinlocationTypes = BinlocationSearch.run().getRange({
-			start: 0,
-			end: 1000
-		});
-		if(BinlocationTypes.length > 0)
-		{
-			var stgTypeArr = [];
-			stgTypeArr.push('Stage');
-			stageLocArr =utility.getStageLocations(stgTypeArr,BinlocationTypes);
-			stageLocArr.push('@NONE@');
-		}
-		var preferBinSearch = search.load({id:'customsearch_wmsse_binsbypickzonesearch'});
-		var PreferBinFilters =preferBinSearch.filters;
-
-		PreferBinFilters.push(search.createFilter({name:
-			'inactive',
-			operator:search.Operator.IS,
-			values:false}));
-
-
-		PreferBinFilters.push(search.createFilter({name:
-			'binnumber',
-			operator:search.Operator.IS,
-			values:getPreferBin}));
-
-
-		if(utility.isValueValid(strLocation))
-		{
-			PreferBinFilters.push(search.createFilter({name:
-				'location',
-				operator:search.Operator.ANYOF,
-				values:strLocation}));
-
-		}
-		if(stageLocArr.length > 0)
-		{
-			PreferBinFilters.push(search.createFilter({name:
-				'custrecord_wmsse_bin_loc_type',
-				operator:search.Operator.ANYOF,
-				values:stageLocArr}));
-			PreferBinFilters.push(search.createFilter({name:
-				'custrecord_wmsse_bin_stg_direction',
-				operator:search.Operator.ANYOF,
-				values: ['@NONE@','1']}));
-
-		}
-		preferBinSearch.filters = PreferBinFilters;
-		var objPrefBinIdDetails = utility.getSearchResultInJSON(preferBinSearch);
-		log.debug({title:'objPrefBinIdDetails',details:objPrefBinIdDetails});
-		if(objPrefBinIdDetails.length>0 && objPrefBinIdDetails[0]['internalid']!= null && 
-				objPrefBinIdDetails[0]['internalid'] != '' && utility.isValueValid(getPreferBin))
-		{  var  wmsAisle = objPrefBinIdDetails[0]['custrecord_wmsse_aisle'];
-		var  wmsLevel = objPrefBinIdDetails[0]['custrecord_wmsse_level'];
-		var  VZone  = objPrefBinIdDetails[0]['custrecord_wmsse_zoneText'];
-		getPreferBinId=objPrefBinIdDetails[0]['internalid'];
-		log.debug({title:'getPreferBinId',details:getPreferBinId});
-
-		var vStockUnit="";
-		var vUnittype="";
-		var objPrefBinDetails =[];
-		var searchName = 'customsearch_wms_get_invbalance_details';
-
-		var objPrefSearch =search.load({id:searchName,type:search.Type.INVENTORY_BALANCE});
-		var preferBinFilters =objPrefSearch.filters;
-		if(utility.isValueValid(getItemInternalId))
-		{
-			preferBinFilters.push(search.createFilter({name:
-				'internalid',
-				join:'item',
-				operator:search.Operator.ANYOF,
-				values:getItemInternalId}));
-
-		}
-		if(utility.isValueValid(strLocation))
-		{
-			preferBinFilters.push(search.createFilter({name:
-				'location',
-				operator:search.Operator.ANYOF,
-				values:strLocation}));
-
-		}
-		if(inventoryStatusFeature)
-		{
-			if(utility.isValueValid(makeInvAvailFlagFromSelect))
+			if(! utility.isValueValid(makeInvAvailFlagFromSelect))
+			{
+				makeInvAvailFlagFromSelect='All';
+			}
+			if(inventoryStatusFeature==true && makeInvAvailFlagFromSelect!=null && makeInvAvailFlagFromSelect!=''
+				&& makeInvAvailFlagFromSelect!='All')
 			{
 				if(makeInvAvailFlagFromSelect == 'T' || makeInvAvailFlagFromSelect == 'F')
 				{
-					preferBinFilters.push(search.createFilter({name:
-						'inventoryavailable',
-						join:'inventorystatus',
-						operator:search.Operator.IS,
-						values:makeInvAvailFlagFromSelect}));
-
+					invstatusarray=utility.getInventoryAvailableStatus(makeInvAvailFlagFromSelect);
 				}
 				else
-				{
-					if(makeInvAvailFlagFromSelect != 'All')
-					{
-						preferBinFilters.push(search.createFilter({name:
-							'status',
-							operator:search.Operator.ANYOF,
-							values:makeInvAvailFlagFromSelect}));
-					}
-
+				{ 
+					invstatusarray=utility.getSelectedStatus(makeInvAvailFlagFromSelect);
 				}
 
 			}
-		}
-		preferBinFilters.push(search.createFilter({name:
-			'binnumber',
-			operator:search.Operator.ANYOF,
-			values:objPrefBinIdDetails[0]['internalid']}));
+			var vmakeInvAvailFlag = true;
+			var vLocDetails = search.lookupFields({
+				type: search.Type.LOCATION,
+				id: strLocation,
+				columns: ['makeinventoryavailable']
+			});
+			vmakeInvAvailFlag = vLocDetails.makeinventoryavailable;
+			var vBinLocArr=[];
+			var vPickZoneArr=[];
+			var vBinIntIdExcludeArr = [];
+			var filterPref = [];
+			var inclIBStageInvFlagArr =[];
+			var stageLocArr = [];
 
-		objPrefSearch.filters = preferBinFilters;
-		var objPrefBinDetails  = utility.getSearchResultInJSON(objPrefSearch);
-		log.debug({title:'objPrefBinDetails',details:objPrefBinDetails});
-		if(objPrefBinDetails.length > 0)
-		{
-			var vValidBinId='';
-			var vValidBin='';
-			var vPrefBinQtyAvail='';
-			var vBinStatus='';
-			var vBinStatusID='';
-
-
-			for(var prefBinIterator in  objPrefBinDetails)
-			{
-
-				vValidBinId=objPrefBinDetails[prefBinIterator]['binnumber'];
-				vValidBin=objPrefBinDetails[prefBinIterator]['binnumberText'];
-				vPrefBinQtyAvail=objPrefBinDetails[prefBinIterator]['available'];
-				vBinStatus=objPrefBinDetails[prefBinIterator]['statusText'];
-				//VZone = objPrefBinDetails[prefBinIterator]['custrecord_wmsse_zoneText'];
-				vBinStatusID = objPrefBinDetails[prefBinIterator]['status'];
-
-				vPrefBinQtyAvail = parseFloat(vPrefBinQtyAvail);
-				if(parseFloat(vPrefBinQtyAvail) > 0)
-				{
-					if(utility.isValueValid(selectedConversionRate) && utility.isValueValid(currentConversionRate) && (selectedConversionRate != currentConversionRate))
-					{
-						vPrefBinQtyAvail = utility.uomConversions(vPrefBinQtyAvail,selectedConversionRate,currentConversionRate);
-					}
-					var currRow ={'binnumber':getPreferBin,'availableqty':vPrefBinQtyAvail,'bininternalid':objPrefBinIdDetails[0]['internalid'],'zone':VZone,'status':vBinStatus,'itemName' : itemName,
-							'wmsaisle' : wmsAisle , 'wmslevel' : wmsLevel};
-					vBinIntIdExcludeArr.push(objPrefBinIdDetails[0]['internalid']);
-					vBinLocArr.push(currRow);
-				}
-			}
-		}
-		}
-	}
-	var pickStratagiesSearch = search.load({id:'customsearch_wmsse_get_pickstrategies'});
-	var pickStratagiesFilters = pickStratagiesSearch.filters;
-	if(utility.isValueValid(getItemInternalId))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_item',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',getItemInternalId]}));
-	}
-
-	if(utility.isValueValid(strItemGrp))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_itemgroup',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strItemGrp]}));
-	}
-	else
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_itemgroup',
-			operator:search.Operator.ANYOF, 
-			values:['@NONE@']}));
-	}
-	if(utility.isValueValid(strItemFam))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_itemfamily',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strItemFam]}));
-	}
-	else
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_itemfamily',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@']}));
-	}
-	if(utility.isValueValid(strLocation))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_location',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strLocation]}));
-	}
-	else
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_location',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@']}));
-	}
-	pickStratagiesFilters.push(search.createFilter({
-		name:'isinactive',
-		operator:search.Operator.IS,
-		values:false}));
-
-	if(utility.isValueValid(strItemDept))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_department',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strItemDept]}));
-	}
-	else
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_department',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@']}));
-	}
-
-	if(utility.isValueValid(strItemClass))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_class',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strItemClass]}));
-	}
-	else
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_class',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@']}));
-	}
-
-	if(utility.isValueValid(strOrderType))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_ordertype',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strOrderType]}));
-	}
-	if(utility.isValueValid(strvUnits))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_pick_units',
-			operator:search.Operator.ANYOF,
-			values:['@NONE@',strvUnits]}));
-	}
-	if(inventoryStatusFeature==true && utility.isValueValid(invstatusarray))
-	{
-		pickStratagiesFilters.push(search.createFilter({
-			name:'custrecord_wmsse_invstatus',
-			operator:search.Operator.ANYOF,
-			values:invstatusarray}));
-	}
-
-	pickStratagiesSearch.filters  = pickStratagiesFilters;
-
-	var objPickstrategies = utility.getSearchResultInJSON(pickStratagiesSearch);
-	if(objPickstrategies.length > 0)
-	{
-		var vBinLocStatusArr  = [];
-		for(var pickStrategie in objPickstrategies)
-		{
-
-			var strPickZone= objPickstrategies[pickStrategie]['custrecord_wmsse_pick_zone'];
-			var strInvStatus= objPickstrategies[pickStrategie]['custrecord_wmsse_invstatusText'];
-			var inclIBStageInvFlag = objPickstrategies[pickStrategie]['custrecord_wmsse_pick_from_stageloc'];
-
-			//This is to restrict the display of stage bins at inventroy to bin scan page
-			if(utility.isValueValid(boolinclIBStageInvFlag) && ((boolinclIBStageInvFlag == false)||(boolinclIBStageInvFlag == 'false')))
-			{
-				inclIBStageInvFlag   = false;
-			}
-			//ends
-
-			if(!utility.isValueValid(strPickZone))
-			{
-				strPickZone="-None-";
-			}
-
-			if(inclIBStageInvFlag == true && stageLocArr.length == 0)
+			if(utility.isValueValid(getPreferBin) )
 			{
 				var BinlocationSearch =  search.create({
 					type:'customlist_wmsse_bin_loc_type',
@@ -805,369 +513,661 @@ define(['./wms_utility', 'N/search', 'N/runtime', 'N/record', 'N/config', 'N/for
 					stageLocArr =utility.getStageLocations(stgTypeArr,BinlocationTypes);
 					stageLocArr.push('@NONE@');
 				}
-			}
-			var strPickZoneText= objPickstrategies[pickStrategie]['custrecord_wmsse_pick_zoneText'];
-			var pickZoneIndx = vPickZoneArr.indexOf(strPickZone);
-			if(utility.isValueValid(strPickZone) && (vPickZoneArr.indexOf(strPickZone)== -1 ||
-					(inclIBStageInvFlag == true && inclIBStageInvFlag != inclIBStageInvFlagArr[pickZoneIndx]) ))
-			{
-				vPickZoneArr.push(strPickZone);
-				inclIBStageInvFlagArr.push(inclIBStageInvFlag);
-				var vBinIdArr=[];
-				var vBinArr=[];
-				var vNonStorageBinIdArr = [];
-				if(utility.isValueValid(strPickZone)&& strPickZone != '-None-')
-				{	
-					var objBinByZoneDetails = [];
-					if(inclIBStageInvFlag == false)
-					{
-						objBinByZoneDetails = utility.fnGetBinsbyZones(strPickZone,strLocation);
-					}
-					else
-					{
-						objBinByZoneDetails = utility.fnGetBinsbyZonesAlongWithStage(strPickZone,strLocation);
-					}
-					if(objBinByZoneDetails.length > 0)
-					{
+				var preferBinSearch = search.load({id:'customsearch_wmsse_binsbypickzonesearch'});
+				var PreferBinFilters =preferBinSearch.filters;
 
-						for(var bin in objBinByZoneDetails)
-						{ 
-							vBinIdArr.push(objBinByZoneDetails[bin]['internalid']);
-							vBinArr.push(objBinByZoneDetails[bin]['binnumber']);
+				PreferBinFilters.push(search.createFilter({name:
+					'inactive',
+					operator:search.Operator.IS,
+					values:false}));
 
-						}
-					}
-				}
-				else if(strPickZone == '-None-')
-				{
-					if(!inclIBStageInvFlag)
-					{
 
-						var binSearch = search.load({id:'customsearch_wmsse_non_storagebins'});
-						var binFilters = binSearch.filters;
+				PreferBinFilters.push(search.createFilter({name:
+					'binnumber',
+					operator:search.Operator.IS,
+					values:getPreferBin}));
 
-						if(utility.isValueValid(strLocation))
-						{
-							binFilters.push(search.createFilter({name:'location',
-								operator:search.Operator.ANYOF,
-								values:strLocation}));
-						}
-
-						binFilters.push(search.createFilter({name:'inactive',
-							operator:search.Operator.IS,
-							values:false}));
-
-						binSearch.filters = binFilters;
-
-						objBinByZoneDetails = utility.getSearchResultInJSON(binSearch);
-
-						if(objBinByZoneDetails.length > 0)
-						{
-							for(var j=0;j<objBinByZoneDetails.length;j++)
-							{ 
-								vNonStorageBinIdArr.push(objBinByZoneDetails[j].id);						 
-
-							}
-						}
-					}
-				}
-				else
-				{
-
-				}
-
-				var systemRule_AllowExpiredItems=' ';
-				systemRule_AllowExpiredItems = utility.getSystemRuleValue('Allow picking of expired items?',strLocation);
-				log.debug({title:'systemRule_AllowExpiredItems',details:systemRule_AllowExpiredItems});
-				var filterStrat = [];
-				//	systemRule_AllowExpiredItems = 'Y';/////////////////////////////////////delete
-				var invstatusid = utility.getStatusId(strInvStatus);
-				var objBinDetails = [];
-
-				var searchName = 'customsearch_wms_get_invbalance_details';
-
-				var inventorySearchDetails = search.load({id:searchName,type:search.Type.INVENTORY_BALANCE});
-				var inventorySearchFilters = inventorySearchDetails.filters;
 
 				if(utility.isValueValid(strLocation))
 				{
-					inventorySearchFilters.push(search.createFilter({
-						name:'location',
+					PreferBinFilters.push(search.createFilter({name:
+						'location',
 						operator:search.Operator.ANYOF,
 						values:strLocation}));
-				}
 
+				}
+				if(stageLocArr.length > 0)
+				{
+					PreferBinFilters.push(search.createFilter({name:
+						'custrecord_wmsse_bin_loc_type',
+						operator:search.Operator.ANYOF,
+						values:stageLocArr}));
+					PreferBinFilters.push(search.createFilter({name:
+						'custrecord_wmsse_bin_stg_direction',
+						operator:search.Operator.ANYOF,
+						values: ['@NONE@','1']}));
+
+				}
+				preferBinSearch.filters = PreferBinFilters;
+				var objPrefBinIdDetails = utility.getSearchResultInJSON(preferBinSearch);
+				log.debug({title:'objPrefBinIdDetails',details:objPrefBinIdDetails});
+				if(objPrefBinIdDetails.length>0 && objPrefBinIdDetails[0]['internalid']!= null && 
+						objPrefBinIdDetails[0]['internalid'] != '' && utility.isValueValid(getPreferBin))
+				{  var  wmsAisle = objPrefBinIdDetails[0]['custrecord_wmsse_aisle'];
+				var  wmsLevel = objPrefBinIdDetails[0]['custrecord_wmsse_level'];
+				var  VZone  = objPrefBinIdDetails[0]['custrecord_wmsse_zoneText'];
+				getPreferBinId=objPrefBinIdDetails[0]['internalid'];
+				log.debug({title:'getPreferBinId',details:getPreferBinId});
+
+				var vStockUnit="";
+				var vUnittype="";
+				var objPrefBinDetails =[];
+				var searchName = 'customsearch_wms_get_invbalance_details';
+
+				var objPrefSearch =search.load({id:searchName,type:search.Type.INVENTORY_BALANCE});
+				var preferBinFilters =objPrefSearch.filters;
 				if(utility.isValueValid(getItemInternalId))
 				{
-					inventorySearchFilters.push(search.createFilter({
-						name:'internalid',
+					preferBinFilters.push(search.createFilter({name:
+						'internalid',
 						join:'item',
 						operator:search.Operator.ANYOF,
 						values:getItemInternalId}));
-				}
-				log.debug({title:'vNonStorageBinIdArr',details:vNonStorageBinIdArr});
-				if(utility.isValueValid(vNonStorageBinIdArr))
-				{
-					inventorySearchFilters.push(search.createFilter({
-						name:'binnumber',
-						operator:search.Operator.NONEOF,
-						values:vNonStorageBinIdArr}));
-				}
 
-				if((systemRule_AllowExpiredItems == 'N' || systemRule_AllowExpiredItems == '') && (itemType == "lotnumberedinventoryitem" || itemType== "lotnumberedassemblyitem"))
+				}
+				if(utility.isValueValid(strLocation))
 				{
-					var currDate = utility.DateStamp();
-
-					var dateFormat = utility.DateSetting();
-					var defalutExpiryDate  = utility.setExpiryDate(dateFormat,'01','01','2199');
-					inventorySearchFilters.push(search.createFilter({
-						name:'formuladate',
-						operator:search.Operator.ONORAFTER, 
-						formula:"NVL({inventorynumber.expirationdate},TO_DATE('"+defalutExpiryDate+"','"+dateFormat+"'))",
-						values:currDate}));
+					preferBinFilters.push(search.createFilter({name:
+						'location',
+						operator:search.Operator.ANYOF,
+						values:strLocation}));
 
 				}
 				if(inventoryStatusFeature)
 				{
-					if(makeInvAvailFlagFromSelect != null && makeInvAvailFlagFromSelect != '' && makeInvAvailFlagFromSelect != 'null' &&
-							makeInvAvailFlagFromSelect != 'undefined' && makeInvAvailFlagFromSelect != undefined )
+					if(utility.isValueValid(makeInvAvailFlagFromSelect))
 					{
 						if(makeInvAvailFlagFromSelect == 'T' || makeInvAvailFlagFromSelect == 'F')
 						{
-							inventorySearchFilters.push(search.createFilter({
-								name:'inventoryavailable',
+							preferBinFilters.push(search.createFilter({name:
+								'inventoryavailable',
 								join:'inventorystatus',
 								operator:search.Operator.IS,
 								values:makeInvAvailFlagFromSelect}));
-							if(invstatusid!=null && invstatusid!='' && invstatusid!='undefined')
-							{
-								inventorySearchFilters.push(search.createFilter({
-									name:'status',
-									operator:search.Operator.ANYOF,
-									values:invstatusid}));
-							}
+
 						}
 						else
 						{
 							if(makeInvAvailFlagFromSelect != 'All')
 							{
-								inventorySearchFilters.push(search.createFilter({
-									name:'status',
+								preferBinFilters.push(search.createFilter({name:
+									'status',
 									operator:search.Operator.ANYOF,
 									values:makeInvAvailFlagFromSelect}));
-							}
-							else
-							{
-								if(invstatusid!=null && invstatusid!='' && invstatusid!='undefined')
-								{
-									inventorySearchFilters.push(search.createFilter({
-										name:'status',
-										operator:search.Operator.ANYOF,
-										values:invstatusid}));
-								}
-								else
-								{
-									if(strInvStatus=='All Available')
-									{
-										inventorySearchFilters.push(search.createFilter({
-											name:'inventoryavailable',
-											join:'inventorystatus',
-											operator:search.Operator.ANYOF,
-											values:true}));
-									}
-									else if(strInvStatus=='Not Available')
-									{
-										inventorySearchFilters.push(search.createFilter({
-											name:'inventoryavailable',
-											join:'inventorystatus',
-											operator:search.Operator.ANYOF,
-											values:false}));
-									}
-								}
 							}
 
 						}
 
 					}
 				}
-				inventorySearchDetails.filters = inventorySearchFilters;
-				objBinDetails = utility.getSearchResultInJSON(inventorySearchDetails);
+				preferBinFilters.push(search.createFilter({name:
+					'binnumber',
+					operator:search.Operator.ANYOF,
+					values:objPrefBinIdDetails[0]['internalid']}));
 
-				if(objBinDetails.length >0)
+				objPrefSearch.filters = preferBinFilters;
+				var objPrefBinDetails  = utility.getSearchResultInJSON(objPrefSearch);
+				log.debug({title:'objPrefBinDetails',details:objPrefBinDetails});
+				if(objPrefBinDetails.length > 0)
 				{
-
-					var vValidBinIdArr=[];
-					var vValidBinTextArr=[];
-					var vValidBinAvailQtyArr=[];
-					var vValidBinStatusArr =  [];
-					var vValidBinStatusIdArr =  [];
 					var vValidBinId='';
 					var vValidBin='';
-					var vBinQtyAvail='';
+					var vPrefBinQtyAvail='';
 					var vBinStatus='';
-					var vBinStatusId='';
-					var vBinLocStatusArr=[];
-					for(var invIterator in objBinDetails)
-					{
-						log.debug({title:'objBinDetails',details:objBinDetails[invIterator]})
-						vValidBinId=objBinDetails[invIterator]['binnumber'];
-						if(utility.isValueValid(vValidBinId))
-						{
-							if((strPickZone == '-None-' || vBinIdArr.indexOf(vValidBinId) != -1)
-									&& vBinIntIdExcludeArr.indexOf(vValidBinId) == -1)
-							{
-								vValidBin=objBinDetails[invIterator]['binnumberText'];
-								vBinQtyAvail=objBinDetails[invIterator]['available'];
-								vBinStatus=objBinDetails[invIterator]['statusText'];
-								vBinStatusId=objBinDetails[invIterator]['status'];
-								var binIndex = 	vValidBinIdArr.indexOf(vValidBinId);
+					var vBinStatusID='';
 
-								if((vValidBinIdArr.indexOf(vValidBinId)==-1) || (vValidBinStatusIdArr[binIndex] != vBinStatusId ))
+
+					for(var prefBinIterator in  objPrefBinDetails)
+					{
+
+						vValidBinId=objPrefBinDetails[prefBinIterator]['binnumber'];
+						vValidBin=objPrefBinDetails[prefBinIterator]['binnumberText'];
+						vPrefBinQtyAvail=objPrefBinDetails[prefBinIterator]['available'];
+						vBinStatus=objPrefBinDetails[prefBinIterator]['statusText'];
+						//VZone = objPrefBinDetails[prefBinIterator]['custrecord_wmsse_zoneText'];
+						vBinStatusID = objPrefBinDetails[prefBinIterator]['status'];
+
+						vPrefBinQtyAvail = parseFloat(vPrefBinQtyAvail);
+						if(parseFloat(vPrefBinQtyAvail) > 0)
+						{
+							if(utility.isValueValid(selectedConversionRate) && utility.isValueValid(currentConversionRate) && (selectedConversionRate != currentConversionRate))
+							{
+								vPrefBinQtyAvail = utility.uomConversions(vPrefBinQtyAvail,selectedConversionRate,currentConversionRate);
+							}
+							var currRow ={'binnumber':getPreferBin,'availableqty':vPrefBinQtyAvail,'bininternalid':objPrefBinIdDetails[0]['internalid'],'zone':VZone,'status':vBinStatus,'itemName' : itemName,
+									'wmsaisle' : wmsAisle , 'wmslevel' : wmsLevel};
+							vBinIntIdExcludeArr.push(objPrefBinIdDetails[0]['internalid']);
+							vBinLocArr.push(currRow);
+						}
+					}
+				}
+				}
+			}
+			var pickStratagiesSearch = search.load({id:'customsearch_wmsse_get_pickstrategies'});
+			var pickStratagiesFilters = pickStratagiesSearch.filters;
+			if(utility.isValueValid(getItemInternalId))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_item',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',getItemInternalId]}));
+			}
+
+			if(utility.isValueValid(strItemGrp))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_itemgroup',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strItemGrp]}));
+			}
+			else
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_itemgroup',
+					operator:search.Operator.ANYOF, 
+					values:['@NONE@']}));
+			}
+			if(utility.isValueValid(strItemFam))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_itemfamily',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strItemFam]}));
+			}
+			else
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_itemfamily',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@']}));
+			}
+			if(utility.isValueValid(strLocation))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_location',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strLocation]}));
+			}
+			else
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_location',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@']}));
+			}
+			pickStratagiesFilters.push(search.createFilter({
+				name:'isinactive',
+				operator:search.Operator.IS,
+				values:false}));
+
+			if(utility.isValueValid(strItemDept))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_department',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strItemDept]}));
+			}
+			else
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_department',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@']}));
+			}
+
+			if(utility.isValueValid(strItemClass))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_class',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strItemClass]}));
+			}
+			else
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_class',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@']}));
+			}
+
+			if(utility.isValueValid(strOrderType))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_ordertype',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strOrderType]}));
+			}
+			if(utility.isValueValid(strvUnits))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_pick_units',
+					operator:search.Operator.ANYOF,
+					values:['@NONE@',strvUnits]}));
+			}
+			if(inventoryStatusFeature==true && utility.isValueValid(invstatusarray))
+			{
+				pickStratagiesFilters.push(search.createFilter({
+					name:'custrecord_wmsse_invstatus',
+					operator:search.Operator.ANYOF,
+					values:invstatusarray}));
+			}
+
+			pickStratagiesSearch.filters  = pickStratagiesFilters;
+
+			var objPickstrategies = utility.getSearchResultInJSON(pickStratagiesSearch);
+			if(objPickstrategies.length > 0)
+			{
+				var vBinLocStatusArr  = [];
+				for(var pickStrategie in objPickstrategies)
+				{
+
+					var strPickZone= objPickstrategies[pickStrategie]['custrecord_wmsse_pick_zone'];
+					var strInvStatus= objPickstrategies[pickStrategie]['custrecord_wmsse_invstatusText'];
+					var inclIBStageInvFlag = objPickstrategies[pickStrategie]['custrecord_wmsse_pick_from_stageloc'];
+
+					//This is to restrict the display of stage bins at inventroy to bin scan page
+					if(utility.isValueValid(boolinclIBStageInvFlag) && ((boolinclIBStageInvFlag == false)||(boolinclIBStageInvFlag == 'false')))
+					{
+						inclIBStageInvFlag   = false;
+					}
+					//ends
+
+					if(!utility.isValueValid(strPickZone))
+					{
+						strPickZone="-None-";
+					}
+
+					if(inclIBStageInvFlag == true && stageLocArr.length == 0)
+					{
+						var BinlocationSearch =  search.create({
+							type:'customlist_wmsse_bin_loc_type',
+							columns:[{
+								name: 'name'}]
+						});
+						var	 BinlocationTypes = BinlocationSearch.run().getRange({
+							start: 0,
+							end: 1000
+						});
+						if(BinlocationTypes.length > 0)
+						{
+							var stgTypeArr = [];
+							stgTypeArr.push('Stage');
+							stageLocArr =utility.getStageLocations(stgTypeArr,BinlocationTypes);
+							stageLocArr.push('@NONE@');
+						}
+					}
+					var strPickZoneText= objPickstrategies[pickStrategie]['custrecord_wmsse_pick_zoneText'];
+					var pickZoneIndx = vPickZoneArr.indexOf(strPickZone);
+					if(utility.isValueValid(strPickZone) && (vPickZoneArr.indexOf(strPickZone)== -1 ||
+							(inclIBStageInvFlag == true && inclIBStageInvFlag != inclIBStageInvFlagArr[pickZoneIndx]) ))
+					{
+						vPickZoneArr.push(strPickZone);
+						inclIBStageInvFlagArr.push(inclIBStageInvFlag);
+						var vBinIdArr=[];
+						var vBinArr=[];
+						var vNonStorageBinIdArr = [];
+						if(utility.isValueValid(strPickZone)&& strPickZone != '-None-')
+						{	
+							var objBinByZoneDetails = [];
+							if(inclIBStageInvFlag == false)
+							{
+								objBinByZoneDetails = utility.fnGetBinsbyZones(strPickZone,strLocation);
+							}
+							else
+							{
+								objBinByZoneDetails = utility.fnGetBinsbyZonesAlongWithStage(strPickZone,strLocation);
+							}
+							if(objBinByZoneDetails.length > 0)
+							{
+
+								for(var bin in objBinByZoneDetails)
+								{ 
+									vBinIdArr.push(objBinByZoneDetails[bin]['internalid']);
+									vBinArr.push(objBinByZoneDetails[bin]['binnumber']);
+
+								}
+							}
+						}
+						else if(strPickZone == '-None-')
+						{
+							if(!inclIBStageInvFlag)
+							{
+
+								var binSearch = search.load({id:'customsearch_wmsse_non_storagebins'});
+								var binFilters = binSearch.filters;
+
+								if(utility.isValueValid(strLocation))
 								{
-									vValidBinIdArr.push(vValidBinId);
-									vValidBinTextArr.push(vValidBin);
-									vValidBinAvailQtyArr.push(vBinQtyAvail);
-									vValidBinStatusArr.push(vBinStatus);
-									vValidBinStatusIdArr.push(vBinStatusId);
+									binFilters.push(search.createFilter({name:'location',
+										operator:search.Operator.ANYOF,
+										values:strLocation}));
+								}
+
+								binFilters.push(search.createFilter({name:'inactive',
+									operator:search.Operator.IS,
+									values:false}));
+
+								binSearch.filters = binFilters;
+
+								objBinByZoneDetails = utility.getSearchResultInJSON(binSearch);
+
+								if(objBinByZoneDetails.length > 0)
+								{
+									for(var j=0;j<objBinByZoneDetails.length;j++)
+									{ 
+										vNonStorageBinIdArr.push(objBinByZoneDetails[j].id);						 
+
+									}
+								}
+							}
+						}
+						else
+						{
+
+						}
+
+						var systemRule_AllowExpiredItems=' ';
+						systemRule_AllowExpiredItems = utility.getSystemRuleValue('Allow picking of expired items?',strLocation);
+						log.debug({title:'systemRule_AllowExpiredItems',details:systemRule_AllowExpiredItems});
+						var filterStrat = [];
+						//	systemRule_AllowExpiredItems = 'Y';/////////////////////////////////////delete
+						var invstatusid = utility.getStatusId(strInvStatus);
+						var objBinDetails = [];
+
+						var searchName = 'customsearch_wms_get_invbalance_details';
+
+						var inventorySearchDetails = search.load({id:searchName,type:search.Type.INVENTORY_BALANCE});
+						var inventorySearchFilters = inventorySearchDetails.filters;
+
+						if(utility.isValueValid(strLocation))
+						{
+							inventorySearchFilters.push(search.createFilter({
+								name:'location',
+								operator:search.Operator.ANYOF,
+								values:strLocation}));
+						}
+
+						if(utility.isValueValid(getItemInternalId))
+						{
+							inventorySearchFilters.push(search.createFilter({
+								name:'internalid',
+								join:'item',
+								operator:search.Operator.ANYOF,
+								values:getItemInternalId}));
+						}
+						log.debug({title:'vNonStorageBinIdArr',details:vNonStorageBinIdArr});
+						if(utility.isValueValid(vNonStorageBinIdArr))
+						{
+							inventorySearchFilters.push(search.createFilter({
+								name:'binnumber',
+								operator:search.Operator.NONEOF,
+								values:vNonStorageBinIdArr}));
+						}
+
+						if((systemRule_AllowExpiredItems == 'N' || systemRule_AllowExpiredItems == '') && (itemType == "lotnumberedinventoryitem" || itemType== "lotnumberedassemblyitem"))
+						{
+							var currDate = utility.DateStamp();
+
+							var dateFormat = utility.DateSetting();
+							var defalutExpiryDate  = utility.setExpiryDate(dateFormat,'01','01','2199');
+							inventorySearchFilters.push(search.createFilter({
+								name:'formuladate',
+								operator:search.Operator.ONORAFTER, 
+								formula:"NVL({inventorynumber.expirationdate},TO_DATE('"+defalutExpiryDate+"','"+dateFormat+"'))",
+								values:currDate}));
+
+						}
+						if(inventoryStatusFeature)
+						{
+							if(makeInvAvailFlagFromSelect != null && makeInvAvailFlagFromSelect != '' && makeInvAvailFlagFromSelect != 'null' &&
+									makeInvAvailFlagFromSelect != 'undefined' && makeInvAvailFlagFromSelect != undefined )
+							{
+								if(makeInvAvailFlagFromSelect == 'T' || makeInvAvailFlagFromSelect == 'F')
+								{
+									inventorySearchFilters.push(search.createFilter({
+										name:'inventoryavailable',
+										join:'inventorystatus',
+										operator:search.Operator.IS,
+										values:makeInvAvailFlagFromSelect}));
+									if(invstatusid!=null && invstatusid!='' && invstatusid!='undefined')
+									{
+										inventorySearchFilters.push(search.createFilter({
+											name:'status',
+											operator:search.Operator.ANYOF,
+											values:invstatusid}));
+									}
 								}
 								else
 								{
-									var binQty = vValidBinAvailQtyArr[binIndex];
-									var totalBinAvailableQty = parseFloat(binQty)+parseFloat(vBinQtyAvail);
-									vValidBinAvailQtyArr[binIndex] = totalBinAvailableQty;
-								}
-							}
-						}
-
-					}
-					var objBinwithSeq=[];
-					if(vValidBinIdArr.length > 0 && inclIBStageInvFlag == true)
-					{
-						var binsByPickZoneSearch = search.load({id:'customsearch_wmsse_binsbypickzonenodir'});
-						var binFilters = binsByPickZoneSearch.filters;
-						binFilters.push(search.createFilter({
-							name:'internalid',
-							operator:search.Operator.ANYOF,
-							values:vValidBinIdArr}));
-
-						if(utility.isValueValid(strLocation))
-						{
-							binFilters.push(search.createFilter({
-								name:'location',
-								operator:search.Operator.ANYOF,
-								values:strLocation}));
-						}
-
-						binFilters.push(search.createFilter({
-							name:'inactive',
-							operator:search.Operator.IS,
-							values:false}));
-
-						if(stageLocArr.length > 0)
-						{
-							binFilters.push(search.createFilter({
-								name:'custrecord_wmsse_bin_loc_type',
-								operator:search.Operator.ANYOF,
-								values:stageLocArr}));
-							binFilters.push(search.createFilter({name:
-								'custrecord_wmsse_bin_stg_direction',
-								operator:search.Operator.ANYOF,
-								values: ['@NONE@','1']}));
-						}
-
-						binsByPickZoneSearch.filters = binFilters;
-
-						objBinwithSeq = utility.getSearchResultInJSON(binsByPickZoneSearch);
-
-					}
-					else if(vValidBinIdArr.length > 0 && inclIBStageInvFlag == false)
-					{
-
-						log.debug({title:'vValidBinIdArr',details:vValidBinIdArr});
-						var binSearchObj = search.load({id:'customsearch_wmsse_binsbypickzones'});
-
-						var binFilters = binSearchObj.filters;
-
-						binFilters.push(search.createFilter({
-							name:'internalid',
-							operator:search.Operator.ANYOF,
-							values:vValidBinIdArr}));
-
-
-						if(utility.isValueValid(strLocation))
-						{
-							binFilters.push(search.createFilter({
-								name:'location',
-								operator:search.Operator.ANYOF,
-								values:strLocation}));
-						}
-
-						binFilters.push(search.createFilter({
-							name:'inactive',
-							operator:search.Operator.ANYOF,
-							values:false}));
-
-						binSearchObj.filters = binFilters;
-
-						objBinwithSeq =  utility.getSearchResultInJSON(binSearchObj);
-
-					}
-					var strPickZone = strPickZoneText;
-					if(objBinwithSeq.length > 0)
-					{
-						for(var objItr=0;objItr<objBinwithSeq.length ;objItr++)
-						{
-							var vValidBinId=objBinwithSeq[objItr]['internalid'];								
-							if(!utility.isValueValid(strPickZone))
-							{
-								strPickZoneText=objBinwithSeq[objItr]['custrecord_wmsse_zoneText'];
-
-							}
-							var wmsAisle= objBinwithSeq[objItr]['custrecord_wmsse_aisle'];
-							var wmsLevel= objBinwithSeq[objItr]['custrecord_wmsse_level'];
-							for(var binItr=0;binItr<vValidBinIdArr.length;binItr++)
-							{
-								var bin = vValidBinIdArr[binItr];
-								var status = vValidBinStatusIdArr[binItr];
-								var vValidBinStatus =  vValidBinStatusArr[binItr];									
-								var vValidBinStatusId = vValidBinStatusIdArr[binItr];
-
-								if(vValidBinId!= null && vValidBinId!= '' && vValidBinId == bin  )
-								{
-									if(vValidBinIdArr.indexOf(vValidBinId) != -1)
+									if(makeInvAvailFlagFromSelect != 'All')
 									{
-										var vValidBin = vValidBinTextArr[binItr];
-										var vBinQtyAvail = vValidBinAvailQtyArr[binItr];
-
-										var vValidBinStatus =  vValidBinStatusArr[binItr];	
-
-										vBinQtyAvail = parseFloat(vBinQtyAvail);
-										if(parseFloat(vBinQtyAvail) > 0)
+										inventorySearchFilters.push(search.createFilter({
+											name:'status',
+											operator:search.Operator.ANYOF,
+											values:makeInvAvailFlagFromSelect}));
+									}
+									else
+									{
+										if(invstatusid!=null && invstatusid!='' && invstatusid!='undefined')
 										{
-											if(vValidBin != getPreferBin && vValidBinId != getPreferBinId)
-											{			
-												if(utility.isValueValid(selectedConversionRate) && utility.isValueValid(currentConversionRate))
-												{
-													vBinQtyAvail = utility.uomConversions(vBinQtyAvail,selectedConversionRate,currentConversionRate);
-												}
-												vBinIntIdExcludeArr.push(vValidBinId);
-												var currRow ={'binnumber':vValidBin,'availableqty':vBinQtyAvail,'bininternalid':vValidBinId,'zone':strPickZoneText,'status':vValidBinStatus,'itemName' : itemName,
-														'wmsaisle' : wmsAisle,  'wmslevel':wmsLevel};
-												vBinLocArr.push(currRow);
+											inventorySearchFilters.push(search.createFilter({
+												name:'status',
+												operator:search.Operator.ANYOF,
+												values:invstatusid}));
+										}
+										else
+										{
+											if(strInvStatus=='All Available')
+											{
+												inventorySearchFilters.push(search.createFilter({
+													name:'inventoryavailable',
+													join:'inventorystatus',
+													operator:search.Operator.ANYOF,
+													values:true}));
+											}
+											else if(strInvStatus=='Not Available')
+											{
+												inventorySearchFilters.push(search.createFilter({
+													name:'inventoryavailable',
+													join:'inventorystatus',
+													operator:search.Operator.ANYOF,
+													values:false}));
 											}
 										}
-									}	
+									}
+
 								}
+
 							}
 						}
-					}
+						inventorySearchDetails.filters = inventorySearchFilters;
+						objBinDetails = utility.getSearchResultInJSON(inventorySearchDetails);
 
-				}	
-			}	
-		}
-	}
-	return vBinLocArr;
-}*/
+						if(objBinDetails.length >0)
+						{
+
+							var vValidBinIdArr=[];
+							var vValidBinTextArr=[];
+							var vValidBinAvailQtyArr=[];
+							var vValidBinStatusArr =  [];
+							var vValidBinStatusIdArr =  [];
+							var vValidBinId='';
+							var vValidBin='';
+							var vBinQtyAvail='';
+							var vBinStatus='';
+							var vBinStatusId='';
+							var vBinLocStatusArr=[];
+							for(var invIterator in objBinDetails)
+							{
+								log.debug({title:'objBinDetails',details:objBinDetails[invIterator]})
+								vValidBinId=objBinDetails[invIterator]['binnumber'];
+								if(utility.isValueValid(vValidBinId))
+								{
+									if((strPickZone == '-None-' || vBinIdArr.indexOf(vValidBinId) != -1)
+											&& vBinIntIdExcludeArr.indexOf(vValidBinId) == -1)
+									{
+										vValidBin=objBinDetails[invIterator]['binnumberText'];
+										vBinQtyAvail=objBinDetails[invIterator]['available'];
+										vBinStatus=objBinDetails[invIterator]['statusText'];
+										vBinStatusId=objBinDetails[invIterator]['status'];
+										var binIndex = 	vValidBinIdArr.indexOf(vValidBinId);
+
+										if((vValidBinIdArr.indexOf(vValidBinId)==-1) || (vValidBinStatusIdArr[binIndex] != vBinStatusId ))
+										{
+											vValidBinIdArr.push(vValidBinId);
+											vValidBinTextArr.push(vValidBin);
+											vValidBinAvailQtyArr.push(vBinQtyAvail);
+											vValidBinStatusArr.push(vBinStatus);
+											vValidBinStatusIdArr.push(vBinStatusId);
+										}
+										else
+										{
+											var binQty = vValidBinAvailQtyArr[binIndex];
+											var totalBinAvailableQty = parseFloat(binQty)+parseFloat(vBinQtyAvail);
+											vValidBinAvailQtyArr[binIndex] = totalBinAvailableQty;
+										}
+									}
+								}
+
+							}
+							var objBinwithSeq=[];
+							if(vValidBinIdArr.length > 0 && inclIBStageInvFlag == true)
+							{
+								var binsByPickZoneSearch = search.load({id:'customsearch_wmsse_binsbypickzonenodir'});
+								var binFilters = binsByPickZoneSearch.filters;
+								binFilters.push(search.createFilter({
+									name:'internalid',
+									operator:search.Operator.ANYOF,
+									values:vValidBinIdArr}));
+
+								if(utility.isValueValid(strLocation))
+								{
+									binFilters.push(search.createFilter({
+										name:'location',
+										operator:search.Operator.ANYOF,
+										values:strLocation}));
+								}
+
+								binFilters.push(search.createFilter({
+									name:'inactive',
+									operator:search.Operator.IS,
+									values:false}));
+
+								if(stageLocArr.length > 0)
+								{
+									binFilters.push(search.createFilter({
+										name:'custrecord_wmsse_bin_loc_type',
+										operator:search.Operator.ANYOF,
+										values:stageLocArr}));
+									binFilters.push(search.createFilter({name:
+										'custrecord_wmsse_bin_stg_direction',
+										operator:search.Operator.ANYOF,
+										values: ['@NONE@','1']}));
+								}
+
+								binsByPickZoneSearch.filters = binFilters;
+
+								objBinwithSeq = utility.getSearchResultInJSON(binsByPickZoneSearch);
+
+							}
+							else if(vValidBinIdArr.length > 0 && inclIBStageInvFlag == false)
+							{
+
+								log.debug({title:'vValidBinIdArr',details:vValidBinIdArr});
+								var binSearchObj = search.load({id:'customsearch_wmsse_binsbypickzones'});
+
+								var binFilters = binSearchObj.filters;
+
+								binFilters.push(search.createFilter({
+									name:'internalid',
+									operator:search.Operator.ANYOF,
+									values:vValidBinIdArr}));
+
+
+								if(utility.isValueValid(strLocation))
+								{
+									binFilters.push(search.createFilter({
+										name:'location',
+										operator:search.Operator.ANYOF,
+										values:strLocation}));
+								}
+
+								binFilters.push(search.createFilter({
+									name:'inactive',
+									operator:search.Operator.ANYOF,
+									values:false}));
+
+								binSearchObj.filters = binFilters;
+
+								objBinwithSeq =  utility.getSearchResultInJSON(binSearchObj);
+
+							}
+							var strPickZone = strPickZoneText;
+							if(objBinwithSeq.length > 0)
+							{
+								for(var objItr=0;objItr<objBinwithSeq.length ;objItr++)
+								{
+									var vValidBinId=objBinwithSeq[objItr]['internalid'];								
+									if(!utility.isValueValid(strPickZone))
+									{
+										strPickZoneText=objBinwithSeq[objItr]['custrecord_wmsse_zoneText'];
+
+									}
+									var wmsAisle= objBinwithSeq[objItr]['custrecord_wmsse_aisle'];
+									var wmsLevel= objBinwithSeq[objItr]['custrecord_wmsse_level'];
+									for(var binItr=0;binItr<vValidBinIdArr.length;binItr++)
+									{
+										var bin = vValidBinIdArr[binItr];
+										var status = vValidBinStatusIdArr[binItr];
+										var vValidBinStatus =  vValidBinStatusArr[binItr];									
+										var vValidBinStatusId = vValidBinStatusIdArr[binItr];
+
+										if(vValidBinId!= null && vValidBinId!= '' && vValidBinId == bin  )
+										{
+											if(vValidBinIdArr.indexOf(vValidBinId) != -1)
+											{
+												var vValidBin = vValidBinTextArr[binItr];
+												var vBinQtyAvail = vValidBinAvailQtyArr[binItr];
+
+												var vValidBinStatus =  vValidBinStatusArr[binItr];	
+
+												vBinQtyAvail = parseFloat(vBinQtyAvail);
+												if(parseFloat(vBinQtyAvail) > 0)
+												{
+													if(vValidBin != getPreferBin && vValidBinId != getPreferBinId)
+													{			
+														if(utility.isValueValid(selectedConversionRate) && utility.isValueValid(currentConversionRate))
+														{
+															vBinQtyAvail = utility.uomConversions(vBinQtyAvail,selectedConversionRate,currentConversionRate);
+														}
+														vBinIntIdExcludeArr.push(vValidBinId);
+														var currRow ={'binnumber':vValidBin,'availableqty':vBinQtyAvail,'bininternalid':vValidBinId,'zone':strPickZoneText,'status':vValidBinStatus,'itemName' : itemName,
+																'wmsaisle' : wmsAisle,  'wmslevel':wmsLevel};
+														vBinLocArr.push(currRow);
+													}
+												}
+											}	
+										}
+									}
+								}
+							}
+
+						}	
+					}	
+				}
+			}
+			return vBinLocArr;
+		}*/
 
 		function getOPenTaskPickBinDetails(itemInternalId, binInternalId, warehouseLocationId, inventoryNumber, statusInternalId, serialName, inventoryStatusFeature, itemType, inventoryDetailLotOrSerialText) {
 			var openTaskSearch = search.load({

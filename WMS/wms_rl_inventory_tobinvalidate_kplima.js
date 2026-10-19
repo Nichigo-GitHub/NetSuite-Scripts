@@ -392,7 +392,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 						}
 					}
 
-					if (isValidBin) {
+					if (isValidBin && binName != 'Laguna Staging RM') {
 						if (putawayAll == 'putawayAll') {
 
 							if ((utility.isValueValid(fromBinName) || utility.isValueValid(fromLocUseBinsFlag)) && utility.isValueValid(binName) &&
@@ -610,7 +610,12 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 												log.debug('tallyScanObj', tallyScanObj);
 											}
 											impactRec = fnBinTransfer(itemType, warehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId, toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, fromStatusInternalId, statusInternalId, tallyScanObj, processType, dateReceived, RRnumber, preparedBy, memo);
-
+											if (utility.isValueValid(impactRec.success) && impactRec.success == false) {
+												log.debug('error 588', impactRec.message);
+												binValidateArray.errorMessage = impactRec.message;
+												binValidateArray.isValid = false;
+												return binValidateArray;
+											}
 											if (utility.isValueValid(impactRec.inventoryCountId)) {
 												binTransferArr.push(impactRec.inventoryCountId);
 											} else {
@@ -654,6 +659,8 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 					} else {
 						if (!utility.isValueValid(binValidateArray.errorMessage))
 							binValidateArray.errorMessage = translator.getTranslationString('INVENTORY_TOBINVALIDATE.INVALID_BIN');
+						if (binName == 'Laguna Staging RM')
+							binValidateArray.errorMessage = 'Laguna Staging RM is not allowed. Please select another bin.';
 						binValidateArray.isValid = false;
 					}
 				} else {

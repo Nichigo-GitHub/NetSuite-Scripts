@@ -46,23 +46,6 @@ define(['N/record', 'N/search', './wms_utility', './wms_translator'],
 											fieldId: 'orderstatus'
 										});
 
-										// Check if the current status is 'A' (Planned) and update it to 'B' (Released)
-										if (orderStatus === 'A') {
-											workOrderRecord.setValue({
-												fieldId: 'orderstatus',
-												value: 'B' // Set new status to 'B' (Released)
-											});
-
-											// Save the record to persist the changes
-											workOrderRecord.save();
-
-											// Reload the work order record after saving
-											workOrderRecord = record.load({
-												type: record.Type.WORK_ORDER,
-												id: woInternalid
-											});
-										}
-
 										var itemCount = workOrderRecord.getLineCount({
 											sublistId: 'item'
 										});
@@ -108,56 +91,92 @@ define(['N/record', 'N/search', './wms_utility', './wms_translator'],
 											fieldId: 'assemblyitem'
 										});
 
-										var assemblyItemRecord = record.load({
-											type: record.Type.LOT_NUMBERED_ASSEMBLY_ITEM,
-											id: assemblyId
-										});
+										// Check if the current status is 'A' (Planned) and update it to 'B' (Released)
+										if (orderStatus === 'A') {
+											workOrderRecord.setValue({
+												fieldId: 'orderstatus',
+												value: 'B' // Set new status to 'B' (Released)
+											});
 
-										var componentCount = assemblyItemRecord.getLineCount({
-											sublistId: 'member'
-										});
+											// Save the record to persist the changes
+											workOrderRecord.save();
+										}
 
-										// Create an array to store assembly item components and quantities
 										var assemblyComponents = [];
-										for (var i = 0; i < componentCount; i++) {
-											var component = {
-												componentId: assemblyItemRecord.getSublistText({
-													sublistId: 'member',
-													fieldId: 'item',
-													line: i
-												}),
-												componentQuantity: assemblyItemRecord.getSublistValue({
-													sublistId: 'member',
-													fieldId: 'quantity',
-													line: i
-												})
-											};
-											assemblyComponents.push(component);
+
+										if (assemblyId) {
+											var assemblySearch = search.create({
+												type: 'assemblyitem',
+												filters: [
+													['internalid', 'anyof', assemblyId]
+												],
+												columns: [
+													search.createColumn({
+														name: 'memberitem'
+													}),
+													search.createColumn({
+														name: 'memberquantity'
+													})
+												]
+											});
+
+											var assemblyResults = assemblySearch.run().getRange({
+												start: 0,
+												end: 1000
+											});
+
+											for (var j = 0; j < assemblyResults.length; j++) {
+												var componentId = assemblyResults[j].getValue({
+													name: 'memberitem'
+												});
+
+												var componentQuantity = Number(
+													assemblyResults[j].getValue({
+														name: 'memberquantity'
+													})
+												) || 0;
+
+												assemblyComponents.push({
+													componentId: componentId,
+													componentQuantity: componentQuantity
+												});
+											}
+										}
+
+										var componentQtyMap = {};
+
+										for (var k = 0; k < assemblyComponents.length; k++) {
+											componentQtyMap[
+												assemblyComponents[k].componentId
+											] = assemblyComponents[k].componentQuantity;
 										}
 
 										var highestProduct = 0;
-										var buildable = 0;
 
-										// Loop through each item in workOrderRecord's quantities
-										for (var i = 0; i < quantities.length; i++) {
-											var workOrderItem = quantities[i];
+										for (var x = 0; x < quantities.length; x++) {
+											var workOrderItem = quantities[x];
+											var backOrdered = Number(workOrderItem.backOrderedQuantity) || 0;
 
-											if (workOrderItem.backOrderedQuantity > 0) {
-												// Loop through the assembly components and check if the item matches
-												for (var j = 0; j < assemblyComponents.length; j++) {
-													if (workOrderItem.itemId === assemblyComponents[j].componentId) {
-														// Calculate the product of backordered quantity and assembly item quantity
-														var product = workOrderItem.backOrderedQuantity * assemblyComponents[j].componentQuantity;
+											if (backOrdered <= 0) {
+												continue;
+											}
 
-														// Check if this product is the highest one
-														if (product > highestProduct) {
-															highestProduct = product;
-														}
-													}
-												}
+											var componentQuantity = Number(
+												componentQtyMap[workOrderItem.itemId]
+											) || 0;
+
+											if (componentQuantity <= 0) {
+												continue;
+											}
+
+											var product = backOrdered * componentQuantity;
+
+											if (product > highestProduct) {
+												highestProduct = product;
 											}
 										}
-										buildable = quantity - highestProduct;
+
+										var buildable = Number(quantity) - highestProduct;
 										log.debug({
 											title: 'buildable Quantity',
 											details: buildable

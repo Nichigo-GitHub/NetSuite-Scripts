@@ -61,7 +61,22 @@ define(['N/search', 'N/runtime', 'N/record', 'N/format', './big_open', './wms_tr
 						quantity = actQuantity;
 						if (transactionType == 'transferorder') {
 							itemLineNo = parseInt(itemLineNo) - parseInt(2);
-						}
+						}/*  else if (transactionType == 'purchaseorder') {
+							itemLineNo = parseInt(itemLineNo) - parseInt(1);
+						} */
+						log.debug({
+							title: 'ITEM LINE MATCH DEBUG',
+							details: {
+								transactionType: transactionType,
+								irItr: irItr,
+								itemId: item_id,
+								openTaskItemId: itemId,
+								itemLineNo: String(itemLineNo),
+								openTaskLineNo: String(linenum),
+								selectedItemIds: selectedItemIds,
+								selectedRows: selectedRows
+							}
+						});
 						if (itemLineNo == linenum) {
 							isSerialItem = trecord.getSublistValue({
 								sublistId: 'item',
