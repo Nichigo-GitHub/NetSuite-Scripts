@@ -24,17 +24,20 @@ define(['N/currentRecord', 'N/record', 'N/search', 'N/log'], function (currentRe
                 fieldId: 'subsidiary'
             });
 
-            if (subsidiary !== '14') return true;
+            if (String(subsidiary) !== '14') return true;
 
             var vendor = itemReceipt.getText({
                 fieldId: 'entity'
             });
+
             var customer = itemReceipt.getValue({
                 fieldId: 'custbody41'
             });
+            
             var poIdText = itemReceipt.getText({
                 fieldId: 'createdfrom'
             });
+            
             var purchaseOrderId = poIdText ? poIdText.split('#')[1] : '';
             var systemMonth = new Date().getMonth();
             var currentMonth = systemMonth + 1;
@@ -45,24 +48,26 @@ define(['N/currentRecord', 'N/record', 'N/search', 'N/log'], function (currentRe
             });
 
             for (var i = 0; i < itemCount; i++) {
-                var itemreceive = itemReceipt.getSublistValue({
+                var itemReceive = itemReceipt.getSublistValue({
                     sublistId: 'item',
                     fieldId: 'itemreceive',
                     line: i
                 });
 
-                if (!itemreceive) continue;
+                if (!itemReceive) continue;
 
                 var itemCode = itemReceipt.getSublistText({
                     sublistId: 'item',
                     fieldId: 'itemname',
                     line: i
                 });
-                var quantity = itemReceipt.getSublistValue({
+
+                var quantity = toNumber(itemReceipt.getSublistValue({
                     sublistId: 'item',
                     fieldId: 'quantity',
                     line: i
-                });
+                }));
+
                 if (quantity) itemDetails[itemCode] = quantity;
             }
 

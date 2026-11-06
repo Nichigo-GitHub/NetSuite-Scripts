@@ -369,7 +369,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var lotArrr = [];
             var dateReceived = bintransferObj.dateReceived.value;
             var RRdateReceived = '';
-            var RRnumber = bintransferObj.RRnumber;
+            var RRnumber = bintransferObj.RRnumber ? String(bintransferObj.RRnumber).trim().toUpperCase() : '';
             if (String(whLocation) === "789" || String(whLocation) === "834") {
                 preparedBy = bintransferObj.preparedBy &&
                     bintransferObj.preparedBy.value != null
@@ -464,7 +464,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                 filters.push(search.createFilter({
                     name: 'custrecord_wmsse_drnumber',
-                    operator: search.Operator.CONTAINS,
+                    operator: search.Operator.IS,
                     values: RRnumber
                 }));
 
@@ -554,8 +554,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                         });
 
                                         if (itemIdFromReceipt == itemId) {
-                                            match = true;
-                                            
                                             var vendorName = itemReceiptRecord.getText({
                                                 fieldId: 'entity'
                                             });
@@ -604,6 +602,96 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                                 });
                                             }
 
+                                            var drSearch = search.load({
+                                                id: 'customsearch5692'
+                                            });
+
+                                            var drFormula =
+                                                "CASE " +
+                                                "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                                "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                                "ELSE {custbody396} END";
+
+                                            // Filter by DR number
+                                            drSearch.filters.push(search.createFilter({
+                                                name: 'formulatext',
+                                                operator: search.Operator.IS,
+                                                formula: drFormula,
+                                                values: [String(RRnumber)]
+                                            }));
+
+                                            // Filter by item
+                                            drSearch.filters.push(search.createFilter({
+                                                name: 'item',
+                                                operator: search.Operator.ANYOF,
+                                                values: [String(itemId)]
+                                            }));
+
+                                            // Filter by source bin
+                                            drSearch.filters.push(search.createFilter({
+                                                name: 'binnumber',
+                                                join: 'inventoryDetail',
+                                                operator: search.Operator.ANYOF,
+                                                values: [String(fromBinId)]
+                                            }));
+
+                                            // Run the filtered saved search
+                                            var drSearchResults = drSearch.run().getRange({
+                                                start: 0,
+                                                end: 1
+                                            });
+
+                                            if (!drSearchResults || drSearchResults.length === 0) {
+                                                message = 'No available quantity found for DR ' + RRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                                return {
+                                                    success: false,
+                                                    message: message
+                                                };
+                                            }
+
+                                            // Find the summarized Transaction Bin Quantity column
+                                            var qtyColumn = drSearch.columns.filter(function (column) {
+                                                return column.name === 'binnumberquantity' &&
+                                                    column.summary === search.Summary.SUM;
+                                            })[0];
+
+                                            if (!qtyColumn) {
+                                                message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + RRnumber +
+                                                    ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                                return {
+                                                    success: false,
+                                                    message: message
+                                                }; // Skip this item receipt if the quantity column is not found
+                                            }
+
+                                            // Read the summed quantity from the first result
+                                            var availableDRQty = Number(
+                                                drSearchResults[0].getValue(qtyColumn)
+                                            ) || 0;
+
+                                            // Compare against the requested transfer quantity
+                                            if (Number(quantity) > availableDRQty) {
+                                                log.error({
+                                                    title: 'Insufficient DR Quantity',
+                                                    message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                        ' has ' + availableDRQty +
+                                                        ' units available, but ' + quantity +
+                                                        ' units were requested.'
+                                                });
+
+                                                return {
+                                                    success: false,
+                                                    message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                        ' has ' + availableDRQty +
+                                                        ' units available, but ' + quantity +
+                                                        ' units were requested.'
+                                                };
+                                            } else {
+                                                match = true; // Set match to true if the quantity is sufficient
+                                            }
+
                                             break; // Break out of the loop if a match has already been found
                                         }
                                     }
@@ -627,9 +715,9 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                             message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
                         }
                     }
-                } else if (
-                    (!results || results.length === 0) &&
-                    ['789', '834'].indexOf(String(whLocation)) !== -1) {
+                }
+
+                if (!match && ['789', '834'].indexOf(String(whLocation)) !== -1) {
                     var inventoryAdjustmentSearch = search.create({
                         type: search.Type.INVENTORY_ADJUSTMENT,
                         filters: [
@@ -678,7 +766,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                 });
 
                                 if (itemIdFromAdjustment == itemId) {
-                                    match = true;
                                     var RRdateReceived = itemAdjustmentRecord.getValue({
                                         fieldId: 'trandate'
                                     });
@@ -727,6 +814,96 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                         });
                                     }
 
+                                    var drSearch = search.load({
+                                        id: 'customsearch5692'
+                                    });
+
+                                    var drFormula =
+                                        "CASE " +
+                                        "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                        "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                        "ELSE {custbody396} END";
+
+                                    // Filter by DR number
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'formulatext',
+                                        operator: search.Operator.IS,
+                                        formula: drFormula,
+                                        values: [String(RRnumber)]
+                                    }));
+
+                                    // Filter by item
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'item',
+                                        operator: search.Operator.ANYOF,
+                                        values: [String(itemId)]
+                                    }));
+
+                                    // Filter by source bin
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'binnumber',
+                                        join: 'inventoryDetail',
+                                        operator: search.Operator.ANYOF,
+                                        values: [String(fromBinId)]
+                                    }));
+
+                                    // Run the filtered saved search
+                                    var drSearchResults = drSearch.run().getRange({
+                                        start: 0,
+                                        end: 1
+                                    });
+
+                                    if (!drSearchResults || drSearchResults.length === 0) {
+                                        message = 'No available quantity found for DR ' + RRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                        return {
+                                            success: false,
+                                            message: message
+                                        }; // No results for this item receipt, continue to the next one
+                                    }
+
+                                    // Find the summarized Transaction Bin Quantity column
+                                    var qtyColumn = drSearch.columns.filter(function (column) {
+                                        return column.name === 'binnumberquantity' &&
+                                            column.summary === search.Summary.SUM;
+                                    })[0];
+
+                                    if (!qtyColumn) {
+                                        message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + RRnumber +
+                                            ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                        return {
+                                            success: false,
+                                            message: message
+                                        }; // Skip this item receipt if the quantity column is not found
+                                    }
+
+                                    // Read the summed quantity from the first result
+                                    var availableDRQty = Number(
+                                        drSearchResults[0].getValue(qtyColumn)
+                                    ) || 0;
+
+                                    // Compare against the requested transfer quantity
+                                    if (Number(quantity) > availableDRQty) {
+                                        log.error({
+                                            title: 'Insufficient DR Quantity',
+                                            message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                ' has ' + availableDRQty +
+                                                ' units available, but ' + quantity +
+                                                ' units were requested.'
+                                        });
+
+                                        return {
+                                            success: false,
+                                            message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                ' has ' + availableDRQty +
+                                                ' units available, but ' + quantity +
+                                                ' units were requested.'
+                                        };
+                                    } else {
+                                        match = true; // Set match to true if the quantity is sufficient
+                                    }
+
                                     break; // Break out of the loop if a match has already been found
                                 }
                             }
@@ -747,7 +924,9 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                 message: 'No Item Receipt or Adjustment found for DR# [' + RRnumber + ']'
                             };
                         }
-                    } else if (adjustmentResults && adjustmentResults.length === 0) {
+                    }
+
+                    if (!match) {
                         var receivingSearch = search.load({
                             id: 'customsearch5160'
                         });
@@ -760,7 +939,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                         filters.push(search.createFilter({
                             name: 'custbody28',
-                            operator: search.Operator.CONTAINS,
+                            operator: search.Operator.IS,
                             values: RRnumber
                         }));
 
@@ -770,36 +949,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                             start: 0,
                             end: 999
                         });
-
-                        if (receivingResults && receivingResults.length > 0) {
-                            var columns = receivingSearch.columns;
-
-                            for (var r = 0; r < receivingResults.length; r++) {
-                                var debugRow = {};
-                                for (var i = 0; i < columns.length; i++) {
-                                    var col = columns[i];
-                                    var key = [
-                                        col.name || 'no_name',
-                                        col.join || 'no_join',
-                                        col.summary || 'no_summary',
-                                        col.label || ('col_' + i)
-                                    ].join(' | ');
-
-                                    var value = receivingResults[r].getValue(col);
-                                    var text = receivingResults[r].getText(col);
-
-                                    debugRow[key] = {
-                                        value: value,
-                                        text: text
-                                    };
-                                }
-
-                                log.debug({
-                                    title: 'FULL RESULT ROW ' + r,
-                                    details: JSON.stringify(debugRow)
-                                });
-                            }
-                        }
 
                         if (receivingResults && receivingResults.length > 0) {
                             for (var r = 0; r < receivingResults.length; r++) {
@@ -833,7 +982,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                     });
 
                                     if (itemIdFromReceiving == itemId) {
-                                        match = true;
                                         var RRdateReceived = receivingRecord.getValue({
                                             fieldId: 'trandate'
                                         });
@@ -880,6 +1028,96 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                                 fieldId: 'custbody_customer_of_rrnum',
                                                 value: customerName
                                             });
+                                        }
+
+                                        var drSearch = search.load({
+                                            id: 'customsearch5692'
+                                        });
+
+                                        var drFormula =
+                                            "CASE " +
+                                            "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                            "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                            "ELSE {custbody396} END";
+
+                                        // Filter by DR number
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'formulatext',
+                                            operator: search.Operator.IS,
+                                            formula: drFormula,
+                                            values: [String(RRnumber)]
+                                        }));
+
+                                        // Filter by item
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'item',
+                                            operator: search.Operator.ANYOF,
+                                            values: [String(itemId)]
+                                        }));
+
+                                        // Filter by source bin
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'binnumber',
+                                            join: 'inventoryDetail',
+                                            operator: search.Operator.ANYOF,
+                                            values: [String(fromBinId)]
+                                        }));
+
+                                        // Run the filtered saved search
+                                        var drSearchResults = drSearch.run().getRange({
+                                            start: 0,
+                                            end: 1
+                                        });
+
+                                        if (!drSearchResults || drSearchResults.length === 0) {
+                                            message = 'No available quantity found for DR ' + RRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                            return {
+                                                success: false,
+                                                message: message
+                                            }; // No results for this item receipt, continue to the next one
+                                        }
+
+                                        // Find the summarized Transaction Bin Quantity column
+                                        var qtyColumn = drSearch.columns.filter(function (column) {
+                                            return column.name === 'binnumberquantity' &&
+                                                column.summary === search.Summary.SUM;
+                                        })[0];
+
+                                        if (!qtyColumn) {
+                                            message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + RRnumber +
+                                                ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                            return {
+                                                success: false,
+                                                message: message
+                                            };
+                                        }
+
+                                        // Read the summed quantity from the first result
+                                        var availableDRQty = Number(
+                                            drSearchResults[0].getValue(qtyColumn)
+                                        ) || 0;
+
+                                        // Compare against the requested transfer quantity
+                                        if (Number(quantity) > availableDRQty) {
+                                            log.error({
+                                                title: 'Insufficient DR Quantity',
+                                                message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                    ' has ' + availableDRQty +
+                                                    ' units available, but ' + quantity +
+                                                    ' units were requested.'
+                                            });
+
+                                            return {
+                                                success: false,
+                                                message: 'Insufficient DR quantity. DR ' + RRnumber +
+                                                    ' has ' + availableDRQty +
+                                                    ' units available, but ' + quantity +
+                                                    ' units were requested.'
+                                            };
+                                        } else {
+                                            match = true; // Set match to true if the quantity is sufficient
                                         }
 
                                         break; // Break out of the loop if a match has already been found
@@ -1952,6 +2190,192 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             return impactedRec;
         }
 
+        function validateWorkOrderIssuance(workOrderId, itemId, requestedQty) {
+            if (!workOrderId) {
+                return {
+                    success: false,
+                    message: 'Work Order number is not provided.'
+                };
+            }
+
+            var requested = Number(requestedQty);
+
+            if (!isFinite(requested) || requested <= 0) {
+                return {
+                    success: false,
+                    message: 'Requested quantity must be greater than zero.'
+                };
+            }
+
+            // Find the Work Order using its transaction number.
+            var workOrderSearch = search.create({
+                type: search.Type.WORK_ORDER,
+                filters: [
+                    ['tranid', search.Operator.IS, String(workOrderId)]
+                ],
+                columns: [
+                    search.createColumn({
+                        name: 'internalid'
+                    })
+                ]
+            });
+
+            var workOrderResult = workOrderSearch.run().getRange({
+                start: 0,
+                end: 2
+            });
+
+            if (!workOrderResult || workOrderResult.length === 0) {
+                return {
+                    success: false,
+                    message: 'Work Order not found: ' + workOrderId
+                };
+            }
+
+            if (workOrderResult.length > 1) {
+                return {
+                    success: false,
+                    message: 'Multiple Work Orders matched: ' + workOrderId +
+                        '. Please verify the Work Order number.'
+                };
+            }
+
+            var workOrderInternalId = workOrderResult[0].getValue({
+                name: 'internalid'
+            });
+
+            var workOrder = record.load({
+                type: record.Type.WORK_ORDER,
+                id: workOrderInternalId,
+                isDynamic: false
+            });
+
+            var tranid = workOrder.getValue({
+                fieldId: 'tranid'
+            });
+
+            var lineCount = workOrder.getLineCount({
+                sublistId: 'item'
+            });
+
+            var requiredQty = 0;
+
+            // Sum the required quantity for matching BOM component lines.
+            for (var i = 0; i < lineCount; i++) {
+                var componentId = workOrder.getSublistValue({
+                    sublistId: 'item',
+                    fieldId: 'item',
+                    line: i
+                });
+
+                if (String(componentId) === String(itemId)) {
+                    var lineQty = Number(
+                        workOrder.getSublistValue({
+                            sublistId: 'item',
+                            fieldId: 'quantity',
+                            line: i
+                        })
+                    ) || 0;
+
+                    requiredQty += lineQty;
+                }
+            }
+
+            if (requiredQty <= 0) {
+                return {
+                    success: false,
+                    message: 'Item is not a valid BOM component, or its required quantity is zero, on Work Order ' +
+                        tranid + '.'
+                };
+            }
+
+            // Calculate net issued quantity:
+            // 789 -> 820: issuance to Production, positive.
+            // 820 -> 789: return to Raw Materials, negative.
+            var issuedSearch = search.create({
+                type: search.Type.INVENTORY_TRANSFER,
+                filters: [
+                    ['location', search.Operator.ANYOF, [820, 789]],
+                    'AND',
+                    ['location', search.Operator.NONEOF, [834, 821]],
+                    'AND',
+                    ['mainline', search.Operator.IS, 'F'],
+                    'AND',
+                    ['taxline', search.Operator.IS, 'F'],
+                    'AND',
+                    ['tranid', search.Operator.CONTAINS, String(tranid)],
+                    'AND',
+                    ['item', search.Operator.ANYOF, String(itemId)],
+                    'AND',
+                    ['item.type', search.Operator.ANYOF, ['InvtPart', 'Assembly']]
+                ],
+                columns: [
+                    search.createColumn({
+                        name: 'formulanumeric',
+                        summary: search.Summary.SUM,
+                        formula:
+                            "CASE " +
+                            "WHEN {location} = 789 AND {transferlocation} = 820 " +
+                            "THEN ABS({quantity}) " +
+                            "WHEN {location} = 820 AND {transferlocation} = 789 " +
+                            "THEN -ABS({quantity}) " +
+                            "ELSE 0 END"
+                    })
+                ]
+            });
+
+            var issuedResults = issuedSearch.run().getRange({
+                start: 0,
+                end: 1
+            });
+
+            var netIssuedQty = 0;
+
+            if (issuedResults && issuedResults.length > 0) {
+                netIssuedQty = Number(
+                    issuedResults[0].getValue({
+                        name: 'formulanumeric',
+                        summary: search.Summary.SUM
+                    })
+                ) || 0;
+            }
+
+            var remainingQty = requiredQty - netIssuedQty;
+
+            log.audit({
+                title: 'Work Order Issuance Validation',
+                details: {
+                    workOrderInternalId: workOrderInternalId,
+                    workOrderTranId: tranid,
+                    itemId: itemId,
+                    requiredQty: requiredQty,
+                    netIssuedQty: netIssuedQty,
+                    remainingQty: remainingQty,
+                    requestedQty: requested
+                }
+            });
+
+            if (requested > remainingQty) {
+                return {
+                    success: false,
+                    message: 'Reject Over Issuance. Work Order ' +
+                        tranid +
+                        ', Item ' + itemId +
+                        ', BOM Required: ' + requiredQty +
+                        ', Net Issued (after returns): ' + netIssuedQty +
+                        ', Remaining: ' + Math.max(0, remainingQty) +
+                        ', Requested: ' + requested + '.'
+                };
+            }
+
+            return {
+                success: true,
+                requiredQty: requiredQty,
+                netIssuedQty: netIssuedQty,
+                remainingQty: remainingQty
+            };
+        }
+
         function inventoryInvTransfer(invtransferObj) {
             log.debug({
                 title: 'invtransferObj',
@@ -1994,11 +2418,12 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var vendor = '';
             var customerName = '';
             var match = false;
+            var message = '';
             if (invtransferObj.RMissuance)
                 RMissuance = invtransferObj.RMissuance;
 
             if (invtransferObj.DRnumber) {
-                DRnumber = invtransferObj.DRnumber;
+                DRnumber = invtransferObj.DRnumber ? String(invtransferObj.DRnumber).trim().toUpperCase() : '';
 
                 var itemReceiptSearch = search.create({
                     type: search.Type.ITEM_RECEIPT,
@@ -2027,7 +2452,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                 if (itemReceiptResults && itemReceiptResults.length > 0) {
                     for (var i = 0; i < itemReceiptResults.length; i++) {
                         if (match) {
-                            break; 
+                            break;
                         }
 
                         var itemReceiptId = itemReceiptResults[i].getValue({
@@ -2069,7 +2494,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                             });
 
                             if (itemReceiptItemId == itemId) {
-                                match = true;
                                 vendor = itemReceiptRecord.getValue({
                                     fieldId: 'entity'
                                 });
@@ -2077,6 +2501,114 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                 customerName = itemReceiptRecord.getText({
                                     fieldId: 'custbody41'
                                 });
+
+                                var drSearch = search.load({
+                                    id: 'customsearch5692'
+                                });
+
+                                var drFormula =
+                                    "CASE " +
+                                    "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                    "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                    "ELSE {custbody396} END";
+
+                                // Filter by DR number
+                                drSearch.filters.push(search.createFilter({
+                                    name: 'formulatext',
+                                    operator: search.Operator.IS,
+                                    formula: drFormula,
+                                    values: [String(DRnumber)]
+                                }));
+
+                                // Filter by item
+                                drSearch.filters.push(search.createFilter({
+                                    name: 'item',
+                                    operator: search.Operator.ANYOF,
+                                    values: [String(itemId)]
+                                }));
+
+                                // Filter by source bin
+                                drSearch.filters.push(search.createFilter({
+                                    name: 'binnumber',
+                                    join: 'inventoryDetail',
+                                    operator: search.Operator.ANYOF,
+                                    values: [String(fromBinId)]
+                                }));
+
+                                // Run the filtered saved search
+                                var drSearchResults = drSearch.run().getRange({
+                                    start: 0,
+                                    end: 1
+                                });
+
+                                if (!drSearchResults || drSearchResults.length === 0) {
+                                    message = 'No available quantity found for DR ' + DRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                    return {
+                                        success: false,
+                                        message: message
+                                    }; // No results for this item receipt, continue to the next one
+                                }
+
+                                // Find the summarized Transaction Bin Quantity column
+                                var qtyColumn = drSearch.columns.filter(function (column) {
+                                    return column.name === 'binnumberquantity' &&
+                                        column.summary === search.Summary.SUM;
+                                })[0];
+
+                                if (!qtyColumn) {
+                                    message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + DRnumber +
+                                        ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                    return {
+                                        success: false,
+                                        message: message
+                                    };
+                                }
+
+                                // Read the summed quantity from the first result
+                                var availableDRQty = Number(
+                                    drSearchResults[0].getValue(qtyColumn)
+                                ) || 0;
+
+                                // Compare against the requested transfer quantity
+                                if (Number(quantity) > availableDRQty) {
+                                    log.error({
+                                        title: 'Insufficient DR Quantity',
+                                        message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                            ' has ' + availableDRQty +
+                                            ' units available, but ' + quantity +
+                                            ' units were requested.'
+                                    });
+
+                                    return {
+                                        success: false,
+                                        message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                            ' has ' + availableDRQty +
+                                            ' units available, but ' + quantity +
+                                            ' units were requested.'
+                                    };
+                                } else {
+                                    var woValidation = validateWorkOrderIssuance(
+                                        invTranID,
+                                        itemId,
+                                        quantity
+                                    );
+
+                                    if (!woValidation.success) {
+                                        log.error({
+                                            title: 'Work Order Over Issuance',
+                                            details: woValidation.message
+                                        });
+
+                                        return {
+                                            success: false,
+                                            message: woValidation.message
+                                        };
+                                    } else {
+                                        match = true; // Set match to true if the quantity is sufficient
+                                    }
+                                }
 
                                 break; // Exit the loop once a match is found
                             }
@@ -2093,15 +2625,11 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                             }
                         });
 
-                        return {
-                            success: false,
-                            message:
-                                'No Item Receipt found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
-                        };
+                        message = message || 'No matching Item Receipt found for DR# [' + DRnumber + '] and Item [' + itemId + ']';
                     }
-                } else if (
-                    (!results || results.length === 0) &&
-                    ['789', '834'].indexOf(String(whLocation)) !== -1) {
+                }
+
+                if (!match && ['789', '834'].indexOf(String(whLocation)) !== -1) {
                     var inventoryAdjustmentSearch = search.create({
                         type: search.Type.INVENTORY_ADJUSTMENT,
                         filters: [
@@ -2146,11 +2674,119 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                 });
 
                                 if (adjustmentItemId == itemId) {
-                                    match = true;
                                     vendor = itemAdjustmentRecord.getValue({
                                         fieldId: 'custbodycust_sfli_vendor'
                                     });
-                                    break;
+
+                                    var drSearch = search.load({
+                                        id: 'customsearch5692'
+                                    });
+
+                                    var drFormula =
+                                        "CASE " +
+                                        "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                        "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                        "ELSE {custbody396} END";
+
+                                    // Filter by DR number
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'formulatext',
+                                        operator: search.Operator.IS,
+                                        formula: drFormula,
+                                        values: [String(DRnumber)]
+                                    }));
+
+                                    // Filter by item
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'item',
+                                        operator: search.Operator.ANYOF,
+                                        values: [String(itemId)]
+                                    }));
+
+                                    // Filter by source bin
+                                    drSearch.filters.push(search.createFilter({
+                                        name: 'binnumber',
+                                        join: 'inventoryDetail',
+                                        operator: search.Operator.ANYOF,
+                                        values: [String(fromBinId)]
+                                    }));
+
+                                    // Run the filtered saved search
+                                    var drSearchResults = drSearch.run().getRange({
+                                        start: 0,
+                                        end: 1
+                                    });
+
+                                    if (!drSearchResults || drSearchResults.length === 0) {
+                                        message = 'No available quantity found for DR ' + DRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                        return {
+                                            success: false,
+                                            message: message
+                                        }; // No results for this item receipt, continue to the next one
+                                    }
+
+                                    // Find the summarized Transaction Bin Quantity column
+                                    var qtyColumn = drSearch.columns.filter(function (column) {
+                                        return column.name === 'binnumberquantity' &&
+                                            column.summary === search.Summary.SUM;
+                                    })[0];
+
+                                    if (!qtyColumn) {
+                                        message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + DRnumber +
+                                            ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                        return {
+                                            success: false,
+                                            message: message
+                                        }; // Skip this item receipt if the quantity column is not found
+                                    }
+
+                                    // Read the summed quantity from the first result
+                                    var availableDRQty = Number(
+                                        drSearchResults[0].getValue(qtyColumn)
+                                    ) || 0;
+
+                                    // Compare against the requested transfer quantity
+                                    if (Number(quantity) > availableDRQty) {
+                                        log.error({
+                                            title: 'Insufficient DR Quantity',
+                                            message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                                ' has ' + availableDRQty +
+                                                ' units available, but ' + quantity +
+                                                ' units were requested.'
+                                        });
+
+                                        return {
+                                            success: false,
+                                            message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                                ' has ' + availableDRQty +
+                                                ' units available, but ' + quantity +
+                                                ' units were requested.'
+                                        };
+                                    } else {
+                                        var woValidation = validateWorkOrderIssuance(
+                                            invTranID,
+                                            itemId,
+                                            quantity
+                                        );
+
+                                        if (!woValidation.success) {
+                                            log.error({
+                                                title: 'Work Order Over Issuance',
+                                                details: woValidation.message
+                                            });
+
+                                            return {
+                                                success: false,
+                                                message: woValidation.message
+                                            };
+                                        } else {
+                                            match = true; // Set match to true if the quantity is sufficient
+                                        }
+                                    }
+
+                                    break; // Exit the loop once a match is found
                                 }
                             }
                         }
@@ -2165,12 +2801,11 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                 }
                             });
 
-                            return {
-                                success: false,
-                                message: 'No matching Item Adjustment found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
-                            };
+                            message = message || 'No matching Item Adjustment found for DR# [' + DRnumber + '] and Item [' + itemId + ']';
                         }
-                    } else {
+                    }
+
+                    if (!match) {
                         var receivingSearch = search.load({
                             id: 'customsearch5160'
                         });
@@ -2183,7 +2818,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                         receivingFilters.push(search.createFilter({
                             name: 'custbody28',
-                            operator: search.Operator.CONTAINS,
+                            operator: search.Operator.IS,
                             values: DRnumber
                         }));
 
@@ -2222,7 +2857,6 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                     });
 
                                     if (receivingItemId == itemId) {
-                                        match = true;
                                         vendor = itemReceiptRecord.getValue({
                                             fieldId: 'mainname',
                                             label: 'Supplier/Customer'
@@ -2231,6 +2865,115 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
                                         customerName = itemReceiptRecord.getText({
                                             fieldId: 'custbody41'
                                         });
+
+                                        var drSearch = search.load({
+                                            id: 'customsearch5692'
+                                        });
+
+                                        var drFormula =
+                                            "CASE " +
+                                            "WHEN {type} = 'Bin Transfer' THEN {custbody54} " +
+                                            "WHEN {type} = 'Item Receipt' THEN {custbody28} " +
+                                            "ELSE {custbody396} END";
+
+                                        // Filter by DR number
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'formulatext',
+                                            operator: search.Operator.IS,
+                                            formula: drFormula,
+                                            values: [String(DRnumber)]
+                                        }));
+
+                                        // Filter by item
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'item',
+                                            operator: search.Operator.ANYOF,
+                                            values: [String(itemId)]
+                                        }));
+
+                                        // Filter by source bin
+                                        drSearch.filters.push(search.createFilter({
+                                            name: 'binnumber',
+                                            join: 'inventoryDetail',
+                                            operator: search.Operator.ANYOF,
+                                            values: [String(fromBinId)]
+                                        }));
+
+                                        // Run the filtered saved search
+                                        var drSearchResults = drSearch.run().getRange({
+                                            start: 0,
+                                            end: 1
+                                        });
+
+                                        if (!drSearchResults || drSearchResults.length === 0) {
+                                            message = 'No available quantity found for DR ' + DRnumber + ', please check the KPLaguna RM Bin Report DR';
+
+                                            return {
+                                                success: false,
+                                                message: message
+                                            }; // No results for this item receipt, continue to the next one
+                                        }
+
+                                        // Find the summarized Transaction Bin Quantity column
+                                        var qtyColumn = drSearch.columns.filter(function (column) {
+                                            return column.name === 'binnumberquantity' &&
+                                                column.summary === search.Summary.SUM;
+                                        })[0];
+
+                                        if (!qtyColumn) {
+                                            message = 'Unable to find the summed Transaction Bin Quantity column for DR ' + DRnumber +
+                                                ' and Item ' + itemId + '. Please check the saved search configuration.';
+
+                                            return {
+                                                success: false,
+                                                message: message
+                                            };
+                                        }
+
+                                        // Read the summed quantity from the first result
+                                        var availableDRQty = Number(
+                                            drSearchResults[0].getValue(qtyColumn)
+                                        ) || 0;
+
+                                        // Compare against the requested transfer quantity
+                                        if (Number(quantity) > availableDRQty) {
+                                            log.error({
+                                                title: 'Insufficient DR Quantity',
+                                                message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                                    ' has ' + availableDRQty +
+                                                    ' units available, but ' + quantity +
+                                                    ' units were requested.'
+                                            });
+
+                                            return {
+                                                success: false,
+                                                message: 'Insufficient DR quantity. DR ' + DRnumber +
+                                                    ' has ' + availableDRQty +
+                                                    ' units available, but ' + quantity +
+                                                    ' units were requested.'
+                                            };
+                                        } else {
+                                            var woValidation = validateWorkOrderIssuance(
+                                                invTranID,
+                                                itemId,
+                                                quantity
+                                            );
+
+                                            if (!woValidation.success) {
+                                                log.error({
+                                                    title: 'Work Order Over Issuance',
+                                                    details: woValidation.message
+                                                });
+
+                                                return {
+                                                    success: false,
+                                                    message: woValidation.message
+                                                };
+                                            } else {
+                                                match = true; // Set match to true if the quantity is sufficient
+                                            }
+                                        }
+
                                         break; // Exit the loop once a match is found
                                     }
                                 }
@@ -2248,7 +2991,7 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                                 return {
                                     success: false,
-                                    message: 'No matching Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
+                                    message: message || 'No matching Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemId + ']'
                                 };
                             }
                         } else {
@@ -2269,16 +3012,18 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                             return {
                                 success: false,
-                                message:
-                                    'No Item Receipt, Inventory Adjustment, or Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemName.itemid + ']'
+                                message: 'No Item Receipt, Inventory Adjustment, or Receiving transaction found for DR# [' + DRnumber + '] and Item [' + itemName.itemid + ']'
                             };
                         }
                     }
-                } else {
+                }
+
+                if (DRnumber && !match) {
                     return {
                         success: false,
-                        message:
-                            'No Item Receipt found for DR# [' + DRnumber + '] and Item [' + itemName.itemid + ']'
+                        message: message ||
+                            'Unable to validate DR# [' + DRnumber +
+                            '] for Item [' + itemId + ']. Transfer cancelled.'
                     };
                 }
             }
@@ -2421,13 +3166,13 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                         /* // Extract Customer, Assembly Item, Subsidiary
                         var subsidiaryId = workOrder.getValue({ fieldId: 'subsidiary' });
-    
+         
                         // Load Item record
                         var itemRecord = record.load({
                             type: record.Type.INVENTORY_ITEM,
                             id: itemId
                         });
-    
+         
                         // Find vendor with same subsidiary in itemvendor sublist
                         var vendorId = null;
                         var vendorCount = itemRecord.getLineCount({ sublistId: 'itemvendor' });
@@ -2577,13 +3322,13 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
 
                         /* // Extract Customer, Assembly Item, Subsidiary
                         var subsidiaryId = workOrder.getValue({ fieldId: 'subsidiary' });
-    
+         
                         // Load Item record
                         var itemRecord = record.load({
                             type: record.Type.INVENTORY_ITEM,
                             id: itemId
                         });
-    
+         
                         // Find vendor with same subsidiary in itemvendor sublist
                         var vendorId = null;
                         var vendorCount = itemRecord.getLineCount({ sublistId: 'itemvendor' });
@@ -2651,9 +3396,9 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             var employeeId = queryResult.results[0].values[2];
 
             /* var deliveryDate = new Date(Date.parse(invtransferObj.deliveryDate));
-
+        
             log.debug('Delivery Date', deliveryDate);
-
+        
             invTransfer.setValue({
                 fieldId: 'custbody_kpthdateofdelivery',
                 value: deliveryDate,
@@ -8039,7 +8784,8 @@ define(['N/search', 'N/runtime', 'N/record', 'N/query', 'N/format', './big_open'
             isInventoryNumberExistsCYCCbystatus: isInventoryNumberExistsCYCCbystatus,
             getSerialItemdataforCYCCtallyscan: getSerialItemdataforCYCCtallyscan,
             fnGetBinsbyZones: fnGetBinsbyZones,
-            fnGetBinsbyZonesAlongWithStage: fnGetBinsbyZonesAlongWithStage
+            fnGetBinsbyZonesAlongWithStage: fnGetBinsbyZonesAlongWithStage,
+            validateWorkOrderIssuance: validateWorkOrderIssuance
 
         }
     });
