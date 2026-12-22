@@ -65,7 +65,7 @@ define(['N/log', 'N/search'], function (log, search) {
         } else if (toWarehouseLocation === 'KPPI Cebu Warehouse : QA - C') {
             defaultValue = 'QA WIP';
         } else if (toWarehouseLocation === 'KPPI Cebu Warehouse : Finished Goods - C') {
-            defaultValue = 'FG';
+            defaultValue = 'SOLD OUT FG';
         }
 
         else if (toWarehouseLocation === 'KPPI Laguna Warehouse : Production - M' && fromWarehouseLocation === 'KPPI Laguna Warehouse : Finished Goods - M') {

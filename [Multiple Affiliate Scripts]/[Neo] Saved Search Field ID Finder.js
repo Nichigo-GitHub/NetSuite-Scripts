@@ -16,7 +16,7 @@ define(['N/search', 'N/runtime', 'N/log'], (search, runtime, log) => {
         );
 
         const savedSearch = search.load({
-            id: 'customsearch4293'
+            id: 'customsearch5716'
         });
 
         const columns = savedSearch.columns || [];
@@ -24,7 +24,7 @@ define(['N/search', 'N/runtime', 'N/log'], (search, runtime, log) => {
         log.audit({
             title: 'SAVED SEARCH DIAGNOSTIC START',
             details: JSON.stringify({
-                searchId: 'customsearch4293',
+                searchId: 'customsearch5716',
                 searchType: savedSearch.searchType,
                 columnCount: columns.length,
                 maxRows: maxRows
@@ -122,7 +122,7 @@ define(['N/search', 'N/runtime', 'N/log'], (search, runtime, log) => {
         log.audit({
             title: 'SAVED SEARCH DIAGNOSTIC COMPLETE',
             details: JSON.stringify({
-                searchId: 'customsearch4293',
+                searchId: 'customsearch5716',
                 totalSearchResults: pagedData.count,
                 rowsProcessed: processed,
                 valueErrors: errors,

@@ -189,8 +189,8 @@ define(['N/search', 'N/record', 'N/log'], function (search, record, log) {
          */
         var lastDay = new Date(
             today.getFullYear(),
-            today.getMonth() + 1,
-            0
+            today.getMonth(),
+            0 // today.getDate() + 1
         );
 
         lastDay.setDate(

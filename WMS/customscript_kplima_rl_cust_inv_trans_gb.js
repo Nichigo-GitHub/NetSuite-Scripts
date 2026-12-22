@@ -69,6 +69,8 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			var deliveryDate = '';
 			var invTranID = '';
 			var RMissuance = '';
+			var wipitemName = '';
+			var lineNo = '';
 
 			try {
 				if (utility.isValueValid(requestBody)) {
@@ -88,20 +90,13 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 					preferedBinName = requestParams.preferedBinName;
 					blnMixItem = requestParams.blnMixItem;
 					blnMixLot = requestParams.blnMixLot;
-					if (!blnMixItem) {
+					if (!blnMixItem)
 						blnMixItem = true;
-					}
-					if (!blnMixLot) {
+					if (!blnMixLot)
 						blnMixLot = true;
-					}
 					fromBinInternalId = requestParams.fromBinInternalId;
 					itemInternalId = requestParams.itemInternalId;
 					itemType = requestParams.itemType;
-					// Log itemType right after it is set from request
-					log.debug({
-						title: 'itemType - after requestParams parsing',
-						details: itemType
-					});
 					warehouseLocationId = requestParams.warehouseLocationId;
 					lotName = requestParams.lotName;
 					lotInternalId = requestParams.lotInternalId;
@@ -122,11 +117,14 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 					isTallyScanRequired = requestParams.isTallyScanRequired;
 					tallyScanBarCodeQty = requestParams.tallyScanBarCodeQty;
 					RMissuance = requestParams.RMissuance;
+					wipitemName = requestParams.wipitemName;
+					lineNo = requestParams.transactionLineNo;
 
 					/* log.debug({
 						title: 'invTranID: ' + invTranID,
 						details: 'JOnum: ' + requestParams.JOnum
 					}); */
+
 					if (invTranID != requestParams.JOnum) {
 						if (!invTranID && requestParams.JOnum || itemType === "lotnumberedassemblyitem" && requestParams.JOnum) {
 							invTranID = requestParams.JOnum;
@@ -657,10 +655,10 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 												tallyScanObj = invtUtility.buildObjectFromTallyLoopObj(isTallyScanRequired, itemType, tallyLoopObj, tallyScanBarCodeQty);
 												log.debug('tallyScanObj for inv transfer', tallyScanObj);
 											}
-											impactRec = fnInvTransfer(itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId,
-												toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy);
+											impactRec = fnInvTransfer(requestParams, itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId,
+												toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy, wipitemName, lineNo);
 											log.debug('fninvtransfer', impactRec);
-											
+
 											if (utility.isValueValid(impactRec.success) && impactRec.success == false) {
 												log.debug('error 588', impactRec.message);
 												binValidateArray.errorMessage = impactRec.message;
@@ -797,7 +795,7 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			return impactRec;
 		}
 
-		function fnInvTransfer(itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId, toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy) {
+		function fnInvTransfer(requestParams, itemType, warehouseLocationId, toWarehouseLocationId, itemInternalId, binTransferQty, fromBinInternalId, toBinInternalId, lotName, actualBeginTime, stockUnitName, stockConversionRate, openTaskQty, tallyScanObj, department, customer, preparedBy, deliveryDate, invTranID, RMissuance, inspectedBy, memo, DRnumber, issuedBy, wipitemName, lineNo) {
 			var invtransferObj = {};
 			var impactRec = {};
 
@@ -837,11 +835,106 @@ define(['N/search', 'N/record', './wms_utility', './big', './wms_translator', '.
 			invtransferObj.units = stockUnitName;
 			invtransferObj.stockConversionRate = stockConversionRate;
 			invtransferObj.opentaskQty = openTaskQty;
-			if (memo) {
+			invtransferObj.wipitemName = wipitemName;
+			invtransferObj.lineNo = lineNo;
+			if (memo)
 				invtransferObj.memo = memo;
-			}
-			if (RMissuance == 'T') {
+			if (RMissuance == 'T')
 				invtransferObj.RMissuance = RMissuance;
+			if (toWarehouseLocationId == 922) {
+				invtransferObj.inspectionNum = requestParams.inspectionNum;
+				invtransferObj.DateInspected = new Date(Date.parse(requestParams.DateInspected));
+				invtransferObj.DateReceived = new Date(Date.parse(requestParams.DateReceived));
+
+				invtransferObj.blottedPrint = requestParams.blottedPrint;
+				invtransferObj.broken = requestParams.broken;
+				invtransferObj.brokenTextImage = requestParams.brokenTextImage;
+				invtransferObj.burnt = requestParams.burnt;
+				invtransferObj.bursting = requestParams.bursting;
+				invtransferObj.chipOff = requestParams.chipOff;
+				invtransferObj.closeGap = requestParams.closeGap;
+				invtransferObj.crowFeet = requestParams.crowFeet;
+				invtransferObj.damaged = requestParams.damaged;
+				invtransferObj.deadStock = requestParams.deadStock;
+				invtransferObj.deformed = requestParams.deformed;
+				invtransferObj.delaminated = requestParams.delaminated;
+				invtransferObj.dent = requestParams.dent;
+				invtransferObj.detachedCushion = requestParams.detachedCushion;
+				invtransferObj.detachedInsertPad = requestParams.detachedInsertPad;
+				invtransferObj.dirtyStain = requestParams.dirtyStain;
+				invtransferObj.discoloration = requestParams.discoloration;
+				invtransferObj.doublePanel = requestParams.doublePanel;
+				invtransferObj.doubleStitch = requestParams.doubleStitch;
+				invtransferObj.endOfLife = requestParams.endOfLife;
+				invtransferObj.excessGlue = requestParams.excessGlue;
+				invtransferObj.extraFold = requestParams.extraFold;
+				invtransferObj.fadedCharacter = requestParams.fadedCharacter;
+				invtransferObj.fisheye = requestParams.fisheye;
+				invtransferObj.ghosting = requestParams.ghosting;
+				invtransferObj.glueStain = requestParams.glueStain;
+				invtransferObj.inkStain = requestParams.inkStain;
+				invtransferObj.invertedDiecut = requestParams.invertedDiecut;
+				invtransferObj.invertedPrint = requestParams.invertedPrint;
+				invtransferObj.lineMark = requestParams.lineMark;
+				invtransferObj.misalignCreasing = requestParams.misalignCreasing;
+				invtransferObj.misalignDiecut = requestParams.misalignDiecut;
+				invtransferObj.misalignGlue = requestParams.misalignGlue;
+				invtransferObj.misalignPrint = requestParams.misalignPrint;
+				invtransferObj.misalignSlot = requestParams.misalignSlot;
+				invtransferObj.misalignStitch = requestParams.misalignStitch;
+				invtransferObj.missingCharacter = requestParams.missingCharacter;
+				invtransferObj.missingPart = requestParams.missingPart;
+				invtransferObj.missingPrint = requestParams.missingPrint;
+				invtransferObj.mixedPanel = requestParams.mixedPanel;
+				invtransferObj.mixingUncutCut = requestParams.mixingUncutCut;
+				invtransferObj.noGlue = requestParams.noGlue;
+				invtransferObj.offColor = requestParams.offColor;
+				invtransferObj.offShade = requestParams.offShade;
+				invtransferObj.offShoot = requestParams.offShoot;
+				invtransferObj.offSpecs = requestParams.offSpecs;
+				invtransferObj.oilStain = requestParams.oilStain;
+				invtransferObj.oldModel = requestParams.oldModel;
+				invtransferObj.oldRevision = requestParams.oldRevision;
+				invtransferObj.others = requestParams.others;
+				invtransferObj.overlap = requestParams.overlap;
+				invtransferObj.overlapPrint = requestParams.overlapPrint;
+				invtransferObj.paperStain = requestParams.paperStain;
+				invtransferObj.peelOff = requestParams.peelOff;
+				invtransferObj.poorDetaching = requestParams.poorDetaching;
+				invtransferObj.poorPrint = requestParams.poorPrint;
+				invtransferObj.poorSlotBulging = requestParams.poorSlotBulging;
+				invtransferObj.punctured = requestParams.punctured;
+				invtransferObj.rework = requestParams.rework;
+				invtransferObj.rollerMarks = requestParams.rollerMarks;
+				invtransferObj.sample = requestParams.sample;
+				invtransferObj.scoring = requestParams.scoring;
+				invtransferObj.scratches = requestParams.scratches;
+				invtransferObj.scum = requestParams.scum;
+				invtransferObj.shallowCreasing = requestParams.shallowCreasing;
+				invtransferObj.shortSingleFace = requestParams.shortSingleFace;
+				invtransferObj.skipProcess = requestParams.skipProcess;
+				invtransferObj.smearedPrint = requestParams.smearedPrint;
+				invtransferObj.spot = requestParams.spot;
+				invtransferObj.tearOff = requestParams.tearOff;
+				invtransferObj.tornLiner = requestParams.tornLiner;
+				invtransferObj.unevenCut = requestParams.unevenCut;
+				invtransferObj.warp = requestParams.warp;
+				invtransferObj.weakGlue = requestParams.weakGlue;
+				invtransferObj.wet = requestParams.wet;
+				invtransferObj.whitening = requestParams.whitening;
+				invtransferObj.wideGap = requestParams.wideGap;
+				invtransferObj.wornOut = requestParams.wornOut;
+				invtransferObj.wrinkled = requestParams.wrinkled;
+				invtransferObj.wrongActualVsDrawing = requestParams.wrongActualVsDrawing;
+				invtransferObj.wrongAssy = requestParams.wrongAssy;
+				invtransferObj.wrongCore = requestParams.wrongCore;
+				invtransferObj.wrongDiecut = requestParams.wrongDiecut;
+				invtransferObj.wrongDimension = requestParams.wrongDimension;
+				invtransferObj.wrongGain = requestParams.wrongGain;
+				invtransferObj.wrongLotLabel = requestParams.wrongLotLabel;
+				invtransferObj.wrongMaterial = requestParams.wrongMaterial;
+				invtransferObj.wrongOrientation = requestParams.wrongOrientation;
+				invtransferObj.wrongPrint = requestParams.wrongPrint;
 			}
 
 			if (tallyScanObj.isTallyScanRequired) {

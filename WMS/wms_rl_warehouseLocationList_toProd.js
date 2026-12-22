@@ -28,6 +28,7 @@ define(['N/runtime', 'N/search', './wms_utility', './wms_translator', 'N/runtime
 				if (utility.isValueValid(requestBody)) {
 					requestParamsObj = requestBody.params;
 					var inventoryFromWarehouseLocId = requestParamsObj.inventoryFromWarehouseLocId;
+					var itemId = requestParamsObj.itemId;
 					var processType = requestParamsObj.processType;
 
 					if (inventoryFromWarehouseLocId.indexOf(':') !== -1) {
@@ -61,7 +62,7 @@ define(['N/runtime', 'N/search', './wms_utility', './wms_translator', 'N/runtime
 						if (index > -1)
 							vRolebasedLocation.splice(index, 1);
 					}
-					var roleBasedLocationArray = this.getLocationName(vRolebasedLocation, currentRole);
+					var roleBasedLocationArray = this.getLocationName(vRolebasedLocation, currentRole, itemId);
 					debugString = debugString + "roleBasedLocationArray" + roleBasedLocationArray;
 					warehouseListDetails['roleBasedLocationArray'] = roleBasedLocationArray;
 					warehouseListDetails['isValid'] = true;
@@ -96,8 +97,34 @@ define(['N/runtime', 'N/search', './wms_utility', './wms_translator', 'N/runtime
 			return warehouseListDetails;
 		}
 
-		function getLocationName(vRoleLocation, currentRole) {
+		function getLocationName(vRoleLocation, currentRole, itemId) {
 			var locationArray = [];
+
+			var itemCategorySearch = search.create({
+				type: search.Type.ITEM,
+				filters: [
+					['internalid', 'anyof', itemId],
+					'AND',
+					['type', 'anyof', 'LotNumberedInventoryItem']
+				],
+				columns: [
+					search.createColumn({ name: 'custitem62' }),
+					search.createColumn({ name: 'type' })
+				]
+			});
+
+			var itemCategoryResult = itemCategorySearch.run().getRange({
+				start: 0,
+				end: 1
+			});
+
+			log.debug('getLocationName - Item Category Result', { itemCategoryResult: itemCategoryResult });
+			var itemCategory = itemCategoryResult.length > 0 ? itemCategoryResult[0]['custitem62'] : null;
+			var itemType = itemCategoryResult.length > 0 ? itemCategoryResult[0]['type'] : null;
+
+			log.debug('getLocationName - Item ID', { itemId: itemId });
+			log.debug('getLocationName - Item Category', { itemCategory: itemCategory });
+			log.debug('getLocationName - Item Type', { itemType: itemType });
 
 			var filters = new Array();
 			if (vRoleLocation.length > 0)
@@ -124,11 +151,20 @@ define(['N/runtime', 'N/search', './wms_utility', './wms_translator', 'N/runtime
 			for (i in locationNames) {
 				var locationObj = {};
 				if (currentRole === 1410) {
-					if (locationNames[i]['id'] == 820 || locationNames[i]['id'] == 821 || locationNames[i]['id'] == 950) {
-						locationObj['id'] = locationNames[i]['id'];
-						locationObj['name'] = locationNames[i]['name'];
-						locationObj['locUseBinsFlag'] = locationNames[i]['usesbins'];
-						locationArray.push(locationObj);
+					 if (itemCategory === 8 || itemCategory === '8' || itemType === null || itemType === undefined) {
+						if (locationNames[i]['id'] == 820 || locationNames[i]['id'] == 821 || locationNames[i]['id'] == 950) {
+							locationObj['id'] = locationNames[i]['id'];
+							locationObj['name'] = locationNames[i]['name'];
+							locationObj['locUseBinsFlag'] = locationNames[i]['usesbins'];
+							locationArray.push(locationObj);
+						}
+					} else if (!itemCategory === 8 || !itemCategory === '8' || itemCategory === null || itemCategory === undefined) {
+						if (locationNames[i]['id'] == 820 || locationNames[i]['id'] == 950) {
+							locationObj['id'] = locationNames[i]['id'];
+							locationObj['name'] = locationNames[i]['name'];
+							locationObj['locUseBinsFlag'] = locationNames[i]['usesbins'];
+							locationArray.push(locationObj);
+						}
 					}
 				} else if (currentRole === 1387) {
 					if (locationNames[i]['id'] == 889 || locationNames[i]['id'] == 891 || locationNames[i]['id'] == 921) {

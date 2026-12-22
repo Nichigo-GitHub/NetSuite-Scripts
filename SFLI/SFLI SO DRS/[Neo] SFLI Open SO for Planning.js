@@ -15,7 +15,7 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
     var DEBUG_LOGS = false;
     var userObj = runtime.getCurrentUser();
     if (!DEBUG_LOGS) {
-        log.debug = function () {};
+        log.debug = function () { };
     }
     const sublistId = 'recmachcustrecord783';
     const fieldIdsToCheck = [
@@ -299,12 +299,12 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
 
             var year = currentDate.getFullYear();
 
-                if (advanceStatus == 1 && currentMonthValue == 12) {
-                    year = currentDate.getFullYear() + 1;
-                    setSublistValuesOnAllLines(currentRecord, {
-                        custrecord856: currentDate.getFullYear() + 1
-                    });
-                }
+            if (advanceStatus == 1 && currentMonthValue == 12) {
+                year = currentDate.getFullYear() + 1;
+                setSublistValuesOnAllLines(currentRecord, {
+                    custrecord856: currentDate.getFullYear() + 1
+                });
+            }
 
             if (IPDDRS) {
                 currentRecord.setValue({
@@ -1024,7 +1024,7 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 })
             ];
 
-            var IPDFilters = [
+            /* var IPDFilters = [
                 ['type', 'anyof', 'SalesOrd'],
                 'AND',
                 ['subsidiary', 'anyof', '14'],
@@ -1044,7 +1044,60 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                 ['entity', 'anyof', customer],
                 'AND',
                 ['tranid', 'doesnotcontain', 'SO-SFLI-']
-            ]
+            ] */
+
+            var IPDFilters = [
+                search.createFilter({
+                    name: 'type',
+                    operator: search.Operator.ANYOF,
+                    values: ['SalesOrd']
+                }),
+                search.createFilter({
+                    name: 'subsidiary',
+                    operator: search.Operator.ANYOF,
+                    values: ['14']
+                }),
+                search.createFilter({
+                    name: 'status',
+                    operator: search.Operator.ANYOF,
+                    values: ['SalesOrd:D', 'SalesOrd:E', 'SalesOrd:B']
+                }),
+                search.createFilter({
+                    name: 'mainline',
+                    operator: search.Operator.IS,
+                    values: ['F']
+                }),
+                search.createFilter({
+                    name: 'vendtype',
+                    operator: search.Operator.NONEOF,
+                    values: ['3']
+                }),
+                search.createFilter({
+                    name: 'quantity',
+                    operator: search.Operator.NOTEQUALTO,
+                    values: ['0']
+                }),
+                search.createFilter({
+                    name: 'closed',
+                    operator: search.Operator.IS,
+                    values: ['F']
+                }),
+                search.createFilter({
+                    name: 'customform',
+                    operator: search.Operator.ANYOF,
+                    values: ['647']
+                }),
+                search.createFilter({
+                    name: 'entity',
+                    operator: search.Operator.ANYOF,
+                    values: [customer]
+                }),
+                search.createFilter({
+                    name: 'tranid',
+                    operator: search.Operator.DOESNOTCONTAIN,
+                    values: ['SO-SFLI-']
+                })
+            ];
 
             var finalFilters = '';
 
@@ -2792,36 +2845,36 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
 
             // 3. Remove duplicate zero lines (flip logic: check for duplicate first, then check sum)
             // if (!IPDDRS) {
-                var key = itemId + '|' + soText + '|' + soLineNo;
-                if (seen[key]) {
-                    // Already seen this key, check if this line is all zeros
-                    var sum = 0;
-                    for (var j = 0; j < fieldIdsToCheck.length; j++) {
-                        sum += Number(currentRecord.getSublistValue({
-                            sublistId: sublistId,
-                            fieldId: fieldIdsToCheck[j],
-                            line: i
-                        }) || 0);
-                    }
+            var key = itemId + '|' + soText + '|' + soLineNo;
+            if (seen[key]) {
+                // Already seen this key, check if this line is all zeros
+                var sum = 0;
+                for (var j = 0; j < fieldIdsToCheck.length; j++) {
                     sum += Number(currentRecord.getSublistValue({
                         sublistId: sublistId,
-                        fieldId: 'custrecord835',
+                        fieldId: fieldIdsToCheck[j],
                         line: i
                     }) || 0);
-                    sum += Number(currentRecord.getSublistValue({
-                        sublistId: sublistId,
-                        fieldId: 'custrecord845',
-                        line: i
-                    }) || 0);
+                }
+                sum += Number(currentRecord.getSublistValue({
+                    sublistId: sublistId,
+                    fieldId: 'custrecord835',
+                    line: i
+                }) || 0);
+                sum += Number(currentRecord.getSublistValue({
+                    sublistId: sublistId,
+                    fieldId: 'custrecord845',
+                    line: i
+                }) || 0);
 
-                    if (sum === 0) {
-                        log.debug({
-                            title: 'Remove Duplicate Zero Line: ' + key,
-                            details: 'Duplicate zero line found at ' + i + ', marking for removal'
-                        });
-                        linesToRemove.push(i);
-                        continue;
-                    } /* else if (seen[key + '_sum'] === 0) {
+                if (sum === 0) {
+                    log.debug({
+                        title: 'Remove Duplicate Zero Line: ' + key,
+                        details: 'Duplicate zero line found at ' + i + ', marking for removal'
+                    });
+                    linesToRemove.push(i);
+                    continue;
+                } /* else if (seen[key + '_sum'] === 0) {
                         log.debug({
                             title: 'Remove Previous Zero Line: ' + key,
                             details: 'Previous line at ' + seen[key + '_line'] + ' was zero, removing it instead of current line ' + i
@@ -2830,26 +2883,26 @@ define(['N/search', 'N/log', 'N/ui/dialog', 'N/record', 'N/runtime'], function (
                         seen[key + '_sum'] = sum;
                         seen[key + '_line'] = i;
                     } */
-                } else {
-                    seen[key] = true;
+            } else {
+                seen[key] = true;
 
-                    var sum = 0;
-                    for (var j = 0; j < fieldIdsToCheck.length; j++) {
-                        sum += Number(currentRecord.getSublistValue({
-                            sublistId: sublistId,
-                            fieldId: fieldIdsToCheck[j],
-                            line: i
-                        }) || 0);
-                    }
-
-                    seen[key + '_sum'] = sum;
-                    seen[key + '_line'] = i;
-
-                    log.debug({
-                        title: 'seen[key]:',
-                        details: seen[key]
-                    });
+                var sum = 0;
+                for (var j = 0; j < fieldIdsToCheck.length; j++) {
+                    sum += Number(currentRecord.getSublistValue({
+                        sublistId: sublistId,
+                        fieldId: fieldIdsToCheck[j],
+                        line: i
+                    }) || 0);
                 }
+
+                seen[key + '_sum'] = sum;
+                seen[key + '_line'] = i;
+
+                log.debug({
+                    title: 'seen[key]:',
+                    details: seen[key]
+                });
+            }
             // }
 
             // 4. Tally balances for each line and set custrecord933 (only if not marked for removal)

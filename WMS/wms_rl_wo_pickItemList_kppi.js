@@ -72,6 +72,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                             var itemTypeArr = [];
                             var itemIdArrforNonInvItems = [];
                             var lineNumArr = [];
+                            var lineNo = 0;
                             var qtyToPickArr = [];
                             var inventoryNumberArr = [];
                             var woInternalId = woItemListResults[0]['internalid'];
@@ -98,6 +99,10 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                                 if (utility.nonInventoryItemTypeCheck(vnitemType)) {
                                     itemIdArrforNonInvItems.push(woItemListResults[ItemListIndex]['item']);
                                     log.debug('non-inventory item added to non-inv array', woItemListResults[ItemListIndex]['item']);
+                                }
+                                if (vnitemType == 'InvtPart') {
+                                    lineNo++;
+                                    woItemListResults[ItemListIndex]['lineNo'] = lineNo;
                                 }
                             }
 
@@ -170,7 +175,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                             }
                             else {
                                 log.debug('Using bins path: calling getPickTaskItemListforBins', { recommendedBinsLen: (objRecommendedPickPathBinDetails && objRecommendedPickPathBinDetails.length) });
-                                this.getPickTaskItemListforBins(objRecommendedPickPathBinDetails, woItemListResults, objWOStageDtl, objItemDtl, inputParamObj, woItemList, workorderOverpickingFlag);
+                                this.getPickTaskItemListforBins(objRecommendedPickPathBinDetails, woItemListResults, objWOStageDtl, objItemDtl, inputParamObj, woItemList, workorderOverpickingFlag, record);
                             }
 
                             log.debug('woItemList after generation', { length: woItemList.length, sample: woItemList[0] });
@@ -237,7 +242,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
 
 
 
-        function getPickTaskItemListforBins(objRecommendedPickPathBinDetails, woItemListResults, objWOStageDtl, objItemDtl, inputParamObj, woItemList, woOverpickingFlag) {
+        function getPickTaskItemListforBins(objRecommendedPickPathBinDetails, woItemListResults, objWOStageDtl, objItemDtl, inputParamObj, woItemList, woOverpickingFlag, record) {
             log.debug('getPickTaskItemListforBins:start', { recommendedBinsLen: (objRecommendedPickPathBinDetails && objRecommendedPickPathBinDetails.length), woItemListResultsLen: (woItemListResults && woItemListResults.length) });
             var vWoreminQty = 0;
             var pickQty = 0;
@@ -264,6 +269,7 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                         var vwoitem = woItemListResults[itemListIndex]['itemText'];
                         var i = 1;
                         var vwoitemwip = '----';
+                        var vwoitemwipid = '----';
                         var itemSource = woRecord.getSublistValue({
                             sublistId: 'item',
                             fieldId: 'itemsource',
@@ -283,8 +289,10 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                             while (i >= 0 && woItemListResults[i]['Type'] != 'Assembly')
                                 i--;
 
-                            if (i >= 0)
+                            if (i >= 0) {
                                 vwoitemwip = woItemListResults[i]['itemText'];
+                                vwoitemwipid = woItemListResults[i]['item'];
+                            }
                         }
                         vwoitemId = woItemListResults[itemListIndex]['item'];
                         var vwoitemLine = woItemListResults[itemListIndex]['line'];
@@ -390,7 +398,78 @@ define(['./wms_utility', './wms_translator', './big', './wms_workOrderUtility_kp
                         else
                             workOrderDtl['remQty'] = parseFloat(parseFloat(vWoreminQty).toFixed(8));
 
+                        var nextTranID = inputParamObj.transactionName + '-RM-T';
+
+                        // Run the search and get the results
+                        var inventoryTransferSearch = search.create({
+                            type: search.Type.INVENTORY_TRANSFER,
+                            filters: [
+                                ['tranid', 'contains', nextTranID],
+                                'AND',
+                                ['item', 'anyof', vwoitemId],
+                                'AND',
+                                ['custbody591', 'is', Number(woItemListResults[itemListIndex]['lineNo'])],
+                                'AND',
+                                ['location', 'anyof', inputParamObj.whLocation]
+                            ],
+                            columns: [
+                                search.createColumn({ name: 'internalid' }),
+                                search.createColumn({ name: 'tranid' })
+                            ]
+                        });
+
+                        var searchResult = inventoryTransferSearch.run().getRange({
+                            start: 0,
+                            end: 999
+                        });
+
+                        var issuedQty = 0;
+
+                        if (searchResult.length <= 0) {
+                            issuedQty = 0;
+                        }
+
+                        for (var j = 0; j < searchResult.length; j++) {
+                            var invTransferId = searchResult[j].getValue({
+                                name: 'internalid'
+                            });
+
+                            var invTransferRecord = record.load({
+                                type: record.Type.INVENTORY_TRANSFER,
+                                id: invTransferId
+                            });
+
+                            var transferLineCount = invTransferRecord.getLineCount({
+                                sublistId: 'inventory'
+                            });
+
+                            var lineNo = invTransferRecord.getValue({
+                                fieldId: 'custbody591'
+                            });
+
+                            if (Number(lineNo) == Number(woItemListResults[itemListIndex]['lineNo'])) {
+                                for (var lineIndex = 0; lineIndex < transferLineCount; lineIndex++) {
+                                    issuedQty += Number(invTransferRecord.getSublistValue({
+                                        sublistId: 'inventory',
+                                        fieldId: 'adjustqtyby',
+                                        line: lineIndex
+                                    })) || 0;
+
+                                    woItemListResults[itemListIndex]['transactionLineNo'] = invTransferRecord.getSublistValue({
+                                        sublistId: 'inventory',
+                                        fieldId: 'line',
+                                        line: lineIndex
+                                    });
+                                }
+                            }
+                        }
+
+                        workOrderDtl['remQty'] = woItemListResults[itemListIndex]['quantity'];
+                        workOrderDtl['issuedQuantity'] = issuedQty;
+                        workOrderDtl['lineNo'] = woItemListResults[itemListIndex]['lineNo'];
+                        workOrderDtl['transactionLineNo'] = woItemListResults[itemListIndex]['transactionLineNo'];
                         workOrderDtl['wipitemName'] = vwoitemwip;
+                        workOrderDtl['wipitemId'] = vwoitemwipid;
                         workOrderDtl['itemName'] = vwoitem;
                         workOrderDtl['remQtyval'] = parseFloat(parseFloat(vWoreminQty).toFixed(8));
                         workOrderDtl['salesDesc'] = utility.isValueValid(woItemListResults[itemListIndex]['salesdescription']) ? woItemListResults[itemListIndex]['salesdescription'] : null;

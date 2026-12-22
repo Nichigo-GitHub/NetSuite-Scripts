@@ -10,6 +10,23 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
         // var SAVED_SEARCH_ID = 'customsearch1793';
         var customerAddressCache = {};
 
+        function pageInit(context) {
+            var rec = currentRecord.get();
+
+            rec.getField({
+                fieldId: 'name'
+            }).isDisabled = true;
+
+            if (!rec.getValue({
+                fieldId: 'custrecord_kppi_soa_date_prepared'
+            })) {
+                rec.setValue({
+                    fieldId: 'custrecord_kppi_soa_date_prepared',
+                    value: new Date()
+                });
+            }
+        }
+
         function formatSearchDate(value) {
             if (!value) return null;
 
@@ -235,7 +252,7 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
                 if (!f) return false;
 
                 if (f.name === 'mainname') return false;
-                if (f.name === 'trandate') return false;
+                // if (f.name === 'trandate') return false;
                 if (f.name === 'currency') return false;
                 if (f.name === 'entityid' && f.join === 'customermain') return false;
 
@@ -301,6 +318,7 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
 
             if (fieldId !== 'custrecord_kppi_soa_customer' &&
                 fieldId !== 'custrecord_kppi_soa_currency' &&
+                fieldId !== 'custrecord_kppi_soa_date_prepared' &&
                 fieldId !== 'custrecord_kppi_soa_date_from' &&
                 fieldId !== 'custrecord_kppi_soa_date_to')
                 return;
@@ -346,16 +364,22 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
                 }));
 
                 filters.push(search.createFilter({
+                    name: 'currency',
+                    operator: search.Operator.ANYOF,
+                    values: Array.isArray(currencyId) ? currencyId : [currencyId]
+                }));
+
+                /* filters.push(search.createFilter({
                     name: 'custbody527',
                     operator: search.Operator.NONEOF,
                     values: 1
                 }));
 
                 filters.push(search.createFilter({
-                    name: 'currency',
-                    operator: search.Operator.ANYOF,
-                    values: Array.isArray(currencyId) ? currencyId : [currencyId]
-                }));
+                    name: 'trandate',
+                    operator: search.Operator.ONORAFTER,
+                    values: new Date(2026, 8, 1)
+                })); */
 
                 var formattedDateFrom = formatSearchDate(dateFrom);
                 var formattedDateTo = formatSearchDate(dateTo);
@@ -415,128 +439,136 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
                         var forexRate = toNumber(result.getValue(columns[10]));
                         var usdAmount = toNumber(result.getValue(columns[8]));
                         var dueDateText = result.getText(columns[12]) || result.getValue(columns[12]) || '';
+                        var terms = toNumber(result.getValue(columns[11]));
                         var remarks = result.getValue(columns[5]) || result.getText(columns[5]) || '';
+                        var unpaid = result.getText(columns[19]) || result.getValue(columns[19]) || '';
 
-                        log.debug('columns[0]', columns[0]);
-                        log.debug('columns[1]', columns[1]);
-                        log.debug('columns[2]', columns[2]);
-                        log.debug('columns[3]', columns[3]);
-                        log.debug('columns[4]', columns[4]);
-                        log.debug('columns[5]', columns[5]);
-                        log.debug('columns[6]', columns[6]);
-                        log.debug('columns[7]', columns[7]);
-                        log.debug('columns[8]', columns[8]);
-                        log.debug('columns[9]', columns[9]);
-                        log.debug('columns[10]', columns[10]);
+                        // if (!remarks.toString().includes('internal') || invoiceNo.toString().includes('DN-APV')) {
+                        // if (unpaid === 'UNPAID') {
+                        rec.selectNewLine({
+                            sublistId: sublistId
+                        });
 
-                        if (!remarks.toString().includes('internal') || invoiceNo.toString().includes('DN-APV')) {
-                            rec.selectNewLine({
-                                sublistId: sublistId
-                            });
-
-                            if (customerLineValue) {
-                                rec.setCurrentSublistValue({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_customer',
-                                    value: customerLineValue,
-                                    ignoreFieldChange: true
-                                });
-                            }
-
-                            if (tranDateText) {
-                                rec.setCurrentSublistText({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_date',
-                                    text: tranDateText,
-                                    ignoreFieldChange: true
-                                });
-                            }
-
-                            if (invoiceNo !== '') {
-                                rec.setCurrentSublistValue({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_invoice',
-                                    value: invoiceNo.toString(),
-                                    ignoreFieldChange: true
-                                });
-                            }
-
-                            if (drNo !== '') {
-                                rec.setCurrentSublistValue({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_dr',
-                                    value: drNo.toString(),
-                                    ignoreFieldChange: true
-                                });
-                            }
-
-                            if (currencyLineText) {
-                                rec.setCurrentSublistText({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_currency',
-                                    text: currencyLineText,
-                                    ignoreFieldChange: true
-                                });
-                            } else if (currencyLineValue) {
-                                rec.setCurrentSublistValue({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_currency',
-                                    value: currencyLineValue,
-                                    ignoreFieldChange: true
-                                });
-                            }
-
+                        if (customerLineValue) {
                             rec.setCurrentSublistValue({
                                 sublistId: sublistId,
-                                fieldId: 'custrecord_kppi_soa_details_orig_amount',
-                                value: originalAmount,
+                                fieldId: 'custrecord_kppi_soa_details_customer',
+                                value: customerLineValue,
                                 ignoreFieldChange: true
-                            });
-
-                            rec.setCurrentSublistValue({
-                                sublistId: sublistId,
-                                fieldId: 'custrecord_kppi_soa_details_php_amount',
-                                value: phpAmount,
-                                ignoreFieldChange: true
-                            });
-
-                            rec.setCurrentSublistValue({
-                                sublistId: sublistId,
-                                fieldId: 'custrecord_kppi_soa_details_forex',
-                                value: forexRate,
-                                ignoreFieldChange: true
-                            });
-
-                            rec.setCurrentSublistValue({
-                                sublistId: sublistId,
-                                fieldId: 'custrecord_kppi_soa_details_usd_amount',
-                                value: usdAmount,
-                                ignoreFieldChange: true
-                            });
-
-                            if (dueDateText) {
-                                rec.setCurrentSublistText({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_due_date',
-                                    text: dueDateText,
-                                    ignoreFieldChange: true
-                                });
-                            }
-
-                            /* if (remarks !== '') {
-                                rec.setCurrentSublistValue({
-                                    sublistId: sublistId,
-                                    fieldId: 'custrecord_kppi_soa_details_remarks',
-                                    value: remarks.toString(),
-                                    ignoreFieldChange: true
-                                });
-                            } */
-
-                            rec.commitLine({
-                                sublistId: sublistId,
-                                ignoreRecalc: true
                             });
                         }
+
+                        if (tranDateText) {
+                            rec.setCurrentSublistText({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_date',
+                                text: tranDateText,
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        if (invoiceNo !== '') {
+                            rec.setCurrentSublistValue({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_invoice',
+                                value: invoiceNo.toString(),
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        if (drNo !== '') {
+                            rec.setCurrentSublistValue({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_dr',
+                                value: drNo.toString(),
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        if (currencyLineText) {
+                            rec.setCurrentSublistText({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_currency',
+                                text: currencyLineText,
+                                ignoreFieldChange: true
+                            });
+                        } else if (currencyLineValue) {
+                            rec.setCurrentSublistValue({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_currency',
+                                value: currencyLineValue,
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        rec.setCurrentSublistValue({
+                            sublistId: sublistId,
+                            fieldId: 'custrecord_kppi_soa_details_orig_amount',
+                            value: originalAmount,
+                            ignoreFieldChange: true
+                        });
+
+                        rec.setCurrentSublistValue({
+                            sublistId: sublistId,
+                            fieldId: 'custrecord_kppi_soa_details_php_amount',
+                            value: phpAmount,
+                            ignoreFieldChange: true
+                        });
+
+                        rec.setCurrentSublistValue({
+                            sublistId: sublistId,
+                            fieldId: 'custrecord_kppi_soa_details_forex',
+                            value: forexRate,
+                            ignoreFieldChange: true
+                        });
+
+                        rec.setCurrentSublistValue({
+                            sublistId: sublistId,
+                            fieldId: 'custrecord_kppi_soa_details_usd_amount',
+                            value: usdAmount,
+                            ignoreFieldChange: true
+                        });
+
+                        if (dueDateText) {
+                            rec.setCurrentSublistText({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_due_date',
+                                text: dueDateText,
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        if (terms !== '') {
+                            rec.setCurrentSublistValue({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_terms',
+                                value: terms,
+                                ignoreFieldChange: true
+                            });
+                        }
+
+                        if (unpaid !== '') {
+                            rec.setCurrentSublistValue({
+                                sublistId: sublistId,
+                                fieldId: 'custrecord_kppi_soa_details_remarks',
+                                value: unpaid.toString(),
+                                ignoreFieldChange: true
+                            });
+                        }/*  else if (remarks !== '') {
+                                    rec.setCurrentSublistValue({
+                                        sublistId: sublistId,
+                                        fieldId: 'custrecord_kppi_soa_details_remarks',
+                                        value: remarks.toString(),
+                                        ignoreFieldChange: true
+                                    });
+                                } */
+
+                        rec.commitLine({
+                            sublistId: sublistId,
+                            ignoreRecalc: true
+                        });
+                        // }
+                        // }
                     } catch (lineErr) {
                         log.error('LINE ERROR ' + index, lineErr);
                     }
@@ -560,6 +592,7 @@ define(['N/search', 'N/record', 'N/currentRecord', 'N/log', 'N/format'],
         }
 
         return {
+            pageInit: pageInit,
             fieldChanged: fieldChanged,
             openKppiSoa: openKppiSoa
         };
